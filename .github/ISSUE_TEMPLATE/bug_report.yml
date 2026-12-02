@@ -1,0 +1,51 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Please tell us which version you use.** Without a version we may not be able to
+        reproduce the problem, and the report may be closed.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: |
+        Any one of these is enough (more is better):
+        - **Web client** version: the `arcane-web-<version>.zip` release, or the commit you built
+        - **Server** version you play on (e.g. `0.2.1`)
+        - **Browser** and its version (e.g. Chrome 131)
+      placeholder: "arcane-web 0.1.0 / server 0.2.1 / Chrome 131"
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How do you use it?
+      options:
+        - A server on my own computer (localhost)
+        - A hosted server (HTTPS)
+        - Other / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots, video or logs
+      description: Drag files here.

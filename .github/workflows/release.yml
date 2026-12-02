@@ -1,0 +1,59 @@
+# The browser client's release on a version tag (v<version>, the version in package.json): the production build
+# (`npm run build`: dist/, base path /play/) as arcane-web-<version>.zip, index.html at its top (fixed timestamps and
+# file order), and arcane-web-<version>.zip.sha256 (`<hex>  <name>`, as sha256sum writes it), attached to the tag's
+# GitHub release. arcane-server downloads both (`python -m arcane_server.local --fetch-web-client <version>`, and
+# Arcane Play's build), checks the sha256 and unpacks the zip. A manual run builds and tests the same and publishes
+# nothing (the zip is kept as the run's artifact). Actions are pinned to commits.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-zip:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # creates the release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e  # v6.4.0
+        with:
+          node-version: 26
+          cache: npm
+      - name: The tag names the package version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          want="v$(node -p 'require("./package.json").version')"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "tag $GITHUB_REF_NAME does not match package.json version ($want)"; exit 1; }
+      - run: npm ci
+      - name: "Unit tests and types (the tests that need a content set skip)"
+        run: npm test && npm run typecheck
+      - name: "Lint (tools/lint: ESLint with the boundary rules)"
+        run: npm run lint
+      - run: python3 tools/public_text.py
+      - run: npm run build
+      - name: "dist/ as the release zip (fixed timestamps and order), with its sha256"
+        run: |
+          ver="$(node -p 'require("./package.json").version')"
+          name="arcane-web-$ver.zip"
+          mkdir -p release
+          find dist -exec touch -h -d 1980-01-01T00:00:00Z {} +
+          (cd dist && find . -type f | LC_ALL=C sort | sed 's|^\./||' | zip -X -q "../release/$name" -@)
+          (cd release && sha256sum "$name" > "$name.sha256" && cat "$name.sha256")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+      - name: GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" release/*
+          --title "$GITHUB_REF_NAME"
+          --notes "The browser client's build for arcane-server (served at /play/): arcane-web-${GITHUB_REF_NAME#v}.zip, with its sha256."
