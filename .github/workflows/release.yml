@@ -53,7 +53,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh release create "$GITHUB_REF_NAME" release/*
-          --title "$GITHUB_REF_NAME"
-          --notes "The browser client's build for arcane-server (served at /play/): arcane-web-${GITHUB_REF_NAME#v}.zip, with its sha256."
+        # the page's text: .github/release-notes.md (the community link with it), VERSION filled in
+        run: |
+          sed "s/VERSION/${GITHUB_REF_NAME#v}/g" .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" release/* --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

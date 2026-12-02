@@ -46,6 +46,24 @@ class IndexMode(unittest.TestCase):
         (self.root / "ok.ts").write_text("export const a = 2;\n")  # cleaned in the tree only
         self.assertTrue(public_text.problems(self.root, None, index=True))
 
+class CommunityInvite(unittest.TestCase):
+    """The invite's own line passes; another invite, or a mention without the invite, is still a private source."""
+
+    def test_only_the_community_invite_passes(self) -> None:
+        url = public_text.COMMUNITY_URL
+        chat = "Dis" + "cord"  # (assembled: this file is checked too)
+        other = "https://" + chat.lower() + ".gg/SomethingElse"
+
+        def check(line: str) -> list[str]:
+            return public_text.check_text("x.md", line, public_text.Private())
+
+        self.assertEqual(check(f"Ask on [the community chat]({url}) first."), [])
+        self.assertEqual(check(f"Ask on [{chat}]({url}) first."), [])
+        self.assertEqual(check(f"Ask on {other} first."), ["x.md:1: private source"])
+        self.assertEqual(check(f"found on {chat}"), ["x.md:1: private source"])
+        self.assertEqual(check(f"{url} and {other}"), ["x.md:1: private source"])
+        self.assertEqual(check(f"{chat}: {url}, see " + "you" + "tube"), ["x.md:1: private source"])
+
 
 if __name__ == "__main__":
     unittest.main()

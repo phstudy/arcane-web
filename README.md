@@ -7,6 +7,8 @@ Work in progress. The client's code is written for this project; it contains no 
 imports their own content set in the browser, which converts what it needs locally; a server sends no game files to
 other devices (on your own computer, arcane-server hands its browser the set you imported into it).
 
+Questions and help: [the community Discord](https://discord.gg/KCTzcPcZcz).
+
 Battles run on the arcane-server battle server, so the browser always connects to a server: one you start on your
 own computer (open it on `localhost`), or one someone hosts over HTTPS.
 
