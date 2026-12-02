@@ -1,0 +1,37 @@
+{
+  "name": "arcane-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "gen": "buf generate",
+    "dev": "npm run gen && vite",
+    "build": "npm run gen && vite build",
+    "typecheck": "npm run gen && tsc --noEmit",
+    "test": "npm run gen && vitest run",
+    "e2e": "npm run gen && playwright test",
+    "web": "node --disable-warning=ExperimentalWarning tools/web.mjs",
+    "web-pack": "vite build --config tools/web-pack/vite.config.ts --logLevel warn && node tools/web-pack/dist/web-pack.mjs",
+    "lint": "npm run gen && tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.js .",
+    "postinstall": "npm ci --prefix tools/lint --no-audit --no-fund"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.75.0",
+    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.10",
+    "@types/three": "^0.187.0",
+    "fflate": "^0.8.3",
+    "sharp": "0.35.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@noble/hashes": "^2.4.0",
+    "texture2ddecoder-wasm": "1.2.6",
+    "three": "^0.187.0"
+  }
+}

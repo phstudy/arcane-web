@@ -1,0 +1,13 @@
+{
+  "name": "arcane-web-lint",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "description": "ESLint for arcane-web. A package of its own: typescript-eslint needs the TypeScript compiler API, which TypeScript 7 (the repo's tsc) no longer ships, so the linter runs on TypeScript 6.0 here while the repo typechecks with 7.",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2"
+  }
+}

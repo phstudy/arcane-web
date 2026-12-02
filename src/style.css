@@ -1,0 +1,123 @@
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  background: #1a1628;
+  color: #f2ecff;
+  font: 16px/1.4 system-ui, sans-serif;
+}
+#app {
+  position: relative;
+}
+.screen {
+  box-sizing: border-box;
+  height: 100%;
+}
+/* a popup view over the screen below it (screens/nav.ts popupView): that screen stays shown under it */
+#app > .screen ~ .screen {
+  position: absolute;
+  inset: 0;
+}
+.connect {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 32px 16px;
+}
+.connect label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.connect fieldset {
+  border: 1px solid #5b4a86;
+  border-radius: 8px;
+}
+.connect progress {
+  width: 100%;
+}
+/* the screens drawn on one canvas (screens/view-canvas.ts) */
+.view {
+  position: relative;
+  overflow: hidden;
+}
+.view canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none; /* drags scroll the views, not the page */
+}
+.view .status {
+  position: absolute;
+  inset: auto 16px 16px;
+}
+.view .notice {
+  position: absolute;
+  inset: auto 16px 16px;
+  padding: 8px 12px;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  /* a line over the screen, not a wall: taps go through to the views under it */
+  pointer-events: none;
+}
+/* a screen with canvases under its views' canvas (ViewCanvas.underlay: a 3D world, a stage, a background): each fills the
+   screen, the views' canvas on top */
+.view.layered > canvas {
+  position: absolute;
+  inset: 0;
+}
+/* a text box over a view's input field while the player types (screens/text-input.ts) */
+.view .view-input {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 2px solid #b48cff;
+  border-radius: 6px;
+  background: #2a1a4a;
+  color: #fff;
+  font: 600 18px/1 system-ui, sans-serif;
+}
+
+/* the loading scrims (screens/scrims.ts): over every screen while shown, taking the input as the original's blocker */
+/* the toasts over every screen (screens/toasts.ts): under the scrims, taking no input */
+canvas.toasts {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 90;
+  pointer-events: none;
+}
+
+/* the friendly brawl invite banner over every screen (screens/brawl-invites.ts): its buttons take their taps through
+   the page's listeners, so the canvas itself takes no input */
+canvas.brawl-invite {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 95;
+  pointer-events: none;
+}
+
+/* the title (screens/title.ts): over the screens while the first one loads, under the toasts and scrims */
+.title-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+}
+.title-overlay canvas {
+  position: absolute;
+  inset: 0;
+}
+
+canvas.scrims {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 100;
+}

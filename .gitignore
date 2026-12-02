@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.zip
+src/gen/
+test-results-persistent/
