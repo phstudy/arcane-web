@@ -1,4 +1,4 @@
 #!/bin/sh
 # Refuse a commit whose staged content has non-public text (tools/public_text.py) or lint errors (tools/lint).
-python3 tools/public_text.py --index || exit 1
+python3 tools/public_text.py --require-private --index || exit 1
 exec tools/lint/staged.sh
