@@ -25,6 +25,7 @@ import { skipTutorialFirst } from "./new-account";
 import { TIME_SETTINGS } from "../../src/screens/time-settings";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // Friends, the profile, the settings and a leaderboard contest end to end, as a player uses them: a new account on a
 // running arcane-server (single-player profile: server-played friends and a server-played population) opens the
@@ -87,7 +88,7 @@ test("friends' gifts, a friend's profile, a rename, a leaderboard contest and a 
     const { english } = await ensureContent(page);
     expect(english, `the language switch needs the server's Japanese: set ARCANE_E2E_CONTENT_ZIP to the server's content set (it is imported again)`).not.toContain("Japanese");
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -101,9 +102,9 @@ test("friends' gifts, a friend's profile, a rename, a leaderboard contest and a 
       // wire carries real time, not the game calendar)
       const seeded = await conn.call("friends_list", create(FriendsListRequestSchema, {}), FriendsListResponseSchema);
       if (!seeded.friends.length) throw new Error(`this spec needs a single-player arcane-server (${SERVER_SETUP}): a new account there has server-played friends; this server gave it none`);
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await snap(page, "home");
 

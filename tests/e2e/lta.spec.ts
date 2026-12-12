@@ -27,6 +27,7 @@ import { launchProfile } from "./profile";
 import { tapContinue } from "./battle-continue";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { gotoForm, pressConnect } from "../support/connect";
 
 // The summoner showdown end to end, as a player plays it, on a running arcane-server with its battle server whose game
 // calendar is inside a running round (a fresh database started with ARCANE_GAME_EPOCH in a round's battle phase, e.g.
@@ -86,7 +87,7 @@ test("a raised account joins a running summoner showdown round and plays an aren
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // --- the account: tutorial skipped, raised to the arena's level, given whitelisted characters and spells ---
@@ -126,9 +127,9 @@ test("a raised account joins a running summoner showdown round and plays an aren
     const statuses = async () => (await conn.call("get_limited_time_arena_statuses", create(GetLimitedTimeArenaStatusesRequestSchema, {}), GetLimitedTimeArenaStatusesResponseSchema)).statuses.find((s) => s.definitionId === arena!.definitionId);
 
     // --- the arena's tile in the PvP modes ---
-    await page.goto(url.href);
+    await gotoForm(page, url.href);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await snap("home");
     await tap(page, 0, HOME_BATTLE);

@@ -25,6 +25,7 @@ import { startOwnServer } from "./own-server";
 import { launchProfile } from "./profile";
 import { packSummary } from "./pack";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The club conquest's reward chests, as a member who took part opens one after the war: REWARDS lists the club's
 // chests (none opened); tapping one opens it (club_war_open_reward): the pack opening shows what it held, the
@@ -121,9 +122,9 @@ test("a member opens one of the club's chests after the war and sees what an ope
     expect(before.isPlayerEligible).toBe(true);
     expect(before.clubWarRewards.length).toBeGreaterThan(0);
     expect(before.clubWarRewards.every((c) => !c.profile)).toBe(true);
-    await page.reload();
+    await reloadToForm(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 0, HOME_CLUB_WAR.tile);
     await ready(page, "club-war");

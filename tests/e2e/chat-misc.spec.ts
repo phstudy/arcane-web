@@ -33,6 +33,7 @@ import { skipTutorialFirst } from "./new-account";
 import { admin } from "./admin";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // End to end against a running arcane-server (multiplayer, admin UI on loopback): two new accounts raised to level 30
 // (Friendly Brawls open), the other player's club joined by the browser's player, an emote granted. The social
@@ -95,7 +96,7 @@ test("chat channels, emotes, a player muted and unmuted, the chat popup", async 
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -116,9 +117,9 @@ test("chat channels, emotes, a player muted and unmuted, the chat popup", async 
       const clubName = `Chatters ${them.id.slice(0, 5)}`;
       const club = (await other.call("create_club", create(CreateClubRequestSchema, { name: clubName, settings: { invitePolicy: ClubInvitePolicy.OPEN_INVITE_POLICY, levelRequirement: 1n } }), CreateClubResponseSchema)).club!;
       expect((await conn.call("invite_to_club", create(ClubInviteRequestSchema, { clubId: club.id, playerId: me.id }), ClubInviteResponseSchema)).club?.roster.length).toBe(2);
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
 
       // --- the CHAT tab: its channels, opened on GLOBAL; a message there comes back

@@ -11,6 +11,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // A purchased daily-reward calendar end to end, as a player meets it: an account that owns a calendar whose first
 // reward is due (given through the server's admin import) and has today's daily login reward waiting enters home:
@@ -84,7 +85,9 @@ test("a purchased calendar: home opens it after the daily login; its reward clai
       p.dailyRewards.push(create(DailyRewardSchema, { rewardId: BigInt(calendar.id as number) }));
       if (occasional) p.dailyRewards.push(create(DailyRewardSchema, { rewardId: BigInt(occasional.id as number) }));
       conn.close(); // the import takes an account that is not online
-      await a.upload("import", toBinary(PlayerResponseSchema, create(PlayerResponseSchema, { player: p })), { player_id: id, replace: "1" });
+      // its values win (the calendar list is the server's state, taken whole from the newer side: the stored account
+      // already lists the calendars on offer)
+      await expect.poll(() => a.merge(id, toBinary(PlayerResponseSchema, create(PlayerResponseSchema, { player: p }))), { timeout: 60_000 }).toBe(200);
       await conn.login(anonId);
       await skipTutorialFirst(page, { keepDailyLogin: true }); // the guide steps the level brought
       const tabOf = async () => {
@@ -94,7 +97,7 @@ test("a purchased calendar: home opens it after the daily login; its reward clai
 
       // today's daily login first: its tab selected, the calendar listed too
       await page.goto(url.href);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await ready(page, "daily-login");
       await expect.poll(async () => (await popup(page))?.tabs.length ?? 0).toBeGreaterThan(1);
@@ -107,7 +110,7 @@ test("a purchased calendar: home opens it after the daily login; its reward clai
       // today's daily login taken: home opens the calendar's tab
       await conn.call("claim_daily_login", create(ClaimDailyLoginRequestSchema, {}), ClaimDailyLoginResponseSchema);
       await page.goto(url.href);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await ready(page, "daily-login");
       await expect.poll(async () => (await popup(page))?.grid?.cells.length ?? 0).toBeGreaterThan(2);
@@ -135,8 +138,8 @@ test("a purchased calendar: home opens it after the daily login; its reward clai
 
       // the occasional calendar's tab: its rewards along the path, the first to claim; CLAIM takes it
       if (occasional) {
-        // after the daily login's tab, the calendars in their sort order (the grid one first on a tie)
-        const k = 1 + (Number(occasional.sortOrder ?? 0) < Number(calendar.sortOrder ?? 0) ? 0 : 1);
+        const k = (await popup(page))!.tabs.findIndex((t) => t.kind === "reward" && t.id === Number(occasional.id));
+        expect(k).toBeGreaterThan(0);
         await tap(page, 0, `${TABS.content}/#${k}`);
         // the tab shown first (the grid before it is the other calendar's, its first reward just claimed)
         await expect.poll(tabOf).toBe(k);
@@ -155,7 +158,7 @@ test("a purchased calendar: home opens it after the daily login; its reward clai
 
       // nothing left for home to open
       await page.goto(url.href);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await expect.poll(() => page.evaluate(() => window.__arcaneHomePopup ?? null)).toBe("none");
       await expect(page.locator(".screen.daily-login")).toHaveCount(0);

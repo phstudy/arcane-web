@@ -10,6 +10,7 @@ import { SELECT } from "../../src/screens/pvp-bindings";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // An enemy's mini details end to end, as a player uses them: a campaign node's details list its possible enemies;
 // a press held on an enemy card shows the enemy's mini details (its card, its name; a minion has no role or categories) once the card's long-press
@@ -62,9 +63,9 @@ test("a held press on an enemy card shows its mini details until it ends", async
     await conn.login(anonId);
     await conn.call("skip_tutorial", create(SkipTutorialRequestSchema, {}), SkipTutorialResponseSchema);
     conn.close();
-    await page.reload();
+    await reloadToForm(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     await tap(page, 0, HOME_BATTLE);

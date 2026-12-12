@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Connection } from "../../src/net/connection";
 import { RELEASE_NAME, type ReleasePins } from "../../src/content/release";
-import { accountId, anonAccount, anonIdKey, checkRelease, enter, restoreAccount, showLanguages, signIn } from "../../src/screens/connect";
+import { accountId, anonAccount, anonIdKey, checkRelease, connectsAtOnce, enter, restoreAccount, showLanguages, signIn } from "../../src/screens/connect";
 
 function memoryStorage(): Storage {
   const m = new Map<string, string>();
@@ -123,5 +123,26 @@ describe("the imported set against the server's release, on connect", () => {
 
   test("a set of another bundle list cannot connect, and the player is told to import the server's", () => {
     expect(() => checkRelease({ ...hashes, "asset_bundle_metadata.json": h("f") }, pins, () => {})).toThrow(/bundle list.*import the content set of the server's release/);
+  });
+});
+
+describe("connects by itself as the screen opens", () => {
+  const at = (o: Partial<Parameters<typeof connectsAtOnce>[0]>) =>
+    connectsAtOnce({ contentReady: true, flag: false, tabServer: undefined, base: S1, keptAccount: undefined, ...o });
+  test("the desktop program's connect flag", () => {
+    expect(at({ flag: true })).toBe(true);
+    expect(at({ flag: true, keptAccount: "a" })).toBe(true);
+  });
+  test("a reload of a tab playing on this server, with the account this browser keeps for it", () => {
+    expect(at({ tabServer: S1, keptAccount: "a" })).toBe(true);
+  });
+  test("a new tab, another server's tab, or a tab whose account is gone (storage cleared) shows the form", () => {
+    expect(at({ keptAccount: "a" })).toBe(false);
+    expect(at({ tabServer: S2, keptAccount: "a" })).toBe(false);
+    expect(at({ tabServer: S1 })).toBe(false);
+  });
+  test("never without a usable content set (none, or one with a problem): the form says what to import", () => {
+    expect(at({ contentReady: false, flag: true })).toBe(false);
+    expect(at({ contentReady: false, tabServer: S1, keptAccount: "a" })).toBe(false);
   });
 });

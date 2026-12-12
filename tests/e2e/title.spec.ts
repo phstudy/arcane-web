@@ -4,6 +4,7 @@ import { skipTutorialFirst } from "./new-account";
 import { hasAppPackage, launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
 import { titleOf } from "../support/title";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The title as a player meets it after Connect. With the app package imported: on a browser that has not seen it, the
 // intro plays over the first screen with SKIP (and no TAP TO CONTINUE yet); SKIP jumps to its end, TAP TO CONTINUE
@@ -48,7 +49,7 @@ async function connectScreen(page: Page): Promise<boolean> {
 
 async function connect(page: Page): Promise<void> {
   await skipTutorialFirst(page);
-  await page.getByRole("button", { name: "Connect" }).click();
+  await pressConnect(page);
 }
 
 test("with the app package: the intro plays over home, SKIP, TAP TO CONTINUE opens home; the next Connect starts at the case", async ({ browserName }) => {
@@ -88,7 +89,7 @@ test("with the app package: the intro plays over home, SKIP, TAP TO CONTINUE ope
     await page.screenshot({ path: `${SHOTS}/02_home.png` });
 
     // Connect again: the intro was seen, the title starts at its case
-    await page.reload();
+    await reloadToForm(page);
     await connect(page);
     await expect(titleOf(page)).toBeVisible({ timeout: 120_000 });
     await expect.poll(() => offers(page, "tap"), { timeout: 180_000 }).toBe(true);

@@ -13,6 +13,8 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { gotoForm, pressConnect } from "../support/connect";
+import { wheelIntoView } from "../support/still-tap";
 
 // The daily login calendar end to end, as a player uses it: with today's reward waiting, home opens the calendar by
 // itself over home (closed again); a new account raised past the inbox's level opens the inbox's daily login tab: the popup lists the daily login calendar (and the streak calendars it runs), the month's days with
@@ -63,7 +65,7 @@ test("the daily login calendar: today's reward and its bonus claimed once each; 
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page, { keepDailyLogin: true });
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
     const conn = new Connection(url.origin);
@@ -72,9 +74,9 @@ test("the daily login calendar: today's reward and its bonus claimed once each; 
     try {
       await conn.call("skip_tutorial", create(SkipTutorialRequestSchema, {}), SkipTutorialResponseSchema);
       await (await admin(url.origin, "daily-login-e2e")).level((await server()).id, 30);
-      await page.goto(url.href);
+      await gotoForm(page, url.href);
       await skipTutorialFirst(page, { keepDailyLogin: true });
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       // today's reward waits: home opens the calendar by itself, over home; its close button shows home again
       await ready(page, "daily-login");
@@ -113,11 +115,12 @@ test("the daily login calendar: today's reward and its bonus claimed once each; 
       await expect.poll(async () => (await login(page))?.buttons).toEqual([]);
       await snap(page, "bonus");
 
-      // a streak calendar: its first reward claimable now
-      const streak = (await login(page))!.tabs.length > 1;
-      if (streak) {
-        await tap(page, 0, `${TABS.content}/#1`);
-        await expect.poll(async () => (await login(page))?.tab).toBe(1);
+      // a streak calendar (its tab after the purchased calendars on offer): its first reward claimable now
+      const streak = (await login(page))!.tabs.findIndex((t) => t.kind === "streak");
+      if (streak >= 0) {
+        await wheelIntoView(page, 0, `${TABS.content}/#${streak}`, TABS.viewport);
+        await tap(page, 0, `${TABS.content}/#${streak}`);
+        await expect.poll(async () => (await login(page))?.tab).toBe(streak);
         await expect.poll(async () => (await login(page))?.buttons).toEqual(["Claim Button"]);
         await snap(page, "streak");
         await tap(page, 1, STREAK.claim);

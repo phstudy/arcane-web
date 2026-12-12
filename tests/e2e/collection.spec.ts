@@ -18,6 +18,7 @@ import { skipTutorialFirst } from "./new-account";
 import { admin } from "./admin";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The collection's backfill end to end, as a player meets it: the server's admin API (audited) raises a new account to
 // level 20 (favourites unlock) and gives it a unit with two skins at 2 stars, level 30, gear tier 3 (whose first slot's
@@ -97,7 +98,7 @@ test("favourite, skin, promotion paid with gems, a crafted and equipped gear ite
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -119,9 +120,9 @@ test("favourite, skin, promotion paid with gems, a crafted and equipped gear ite
       for (const i of INGREDIENTS) await give(i, 1);
       await give(GOLD, 5000);
       await give(GEMS, 5000);
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
 
       // the collection: the raised unit leads (strongest first) with its red dot
@@ -178,9 +179,9 @@ test("favourite, skin, promotion paid with gems, a crafted and equipped gear ite
       // the promotion spent all the gold (the conversion bought exactly what it lacked): gold again for COMBINE and an
       // exchange purchase, given over the admin API, which the open page does not hear of: log in again and come back
       await give(GOLD, 25000);
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await tap(page, 0, HOME_COLLECTION);
       await ready(page, "roster");

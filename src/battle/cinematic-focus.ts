@@ -55,6 +55,39 @@ export function focusUnit(units: readonly FocusCandidate[], type: number, priori
   return primary ?? candidate;
 }
 
+/** a battle unit, as far as a cinematic's focus goes */
+export interface FocusUnitState {
+  id: number;
+  team: number;
+  player: number;
+  definitionId: unknown;
+  alive: boolean;
+}
+
+/** what a battle unit's bootstrap unit tells a cinematic's focus */
+export interface FocusBootstrap {
+  unitSlotType?: number;
+  isPrimaryCinematicsUnit?: boolean;
+}
+
+/**
+ * The focus unit of a cinematic with focus type `type` among the battle's units (see focusUnit): only the units
+ * still in the battle count. A unit that died has left it, as it leaves the client's unit list, so a wave's cinematic
+ * is never about a unit of an earlier wave.
+ */
+export function battleFocus<U extends FocusUnitState>(units: Iterable<U>, of: (u: U) => FocusBootstrap | undefined, type: number, priority: readonly string[], local: { team: number; player: number }): U | null {
+  const byId = new Map<number, U>();
+  const candidates: FocusCandidate[] = [];
+  for (const u of units) {
+    if (!u.alive) continue;
+    const b = of(u);
+    byId.set(u.id, u);
+    candidates.push({ id: u.id, team: u.team, player: u.player, definitionId: u.definitionId, boss: b?.unitSlotType === BOSS_SLOT, primary: !!b?.isPrimaryCinematicsUnit });
+  }
+  const found = focusUnit(candidates, type, priority, local);
+  return found ? byId.get(found.id)! : null;
+}
+
 /** the units a cinematic hides while it plays (by their ids), given its focus unit */
 export function hiddenByFocus(ids: readonly number[], focus: number, type: number, hideAllExceptFocus: boolean): number[] {
   if (type === FocusType.HideEveryone) return [...ids];

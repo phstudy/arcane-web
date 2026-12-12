@@ -15,6 +15,7 @@ import { ClaimDailyLoginRequestSchema, ClaimDailyLoginResponseSchema, DismissCon
 import { Connection } from "../../src/net/connection";
 import { anonIdKey } from "../../src/screens/connect";
 import { admin } from "./admin";
+import { expectForm } from "../support/connect";
 
 /** at most this many rounds of guide steps (each round may unlock the next steps) */
 const ROUNDS = 20;
@@ -26,6 +27,7 @@ const ROUNDS = 20;
  * others are dismissed). Returns the account's anonymous id.
  */
 export async function skipTutorialFirst(page: Page, { keepGuide = false, keepDailyLogin = false, keepOffers = false, keepGroups = [] as readonly bigint[] } = {}): Promise<string> {
+  await expectForm(page, "skipTutorialFirst");
   const origin = new URL(page.url()).origin;
   const kept = await page.evaluate((key) => localStorage.getItem(key), anonIdKey(origin));
   const anonId = kept ?? crypto.randomUUID();

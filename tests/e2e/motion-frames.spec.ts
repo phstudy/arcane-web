@@ -17,6 +17,7 @@ import { skipTutorialFirst } from "./new-account";
 import { driver } from "./drive";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 const SERVER = process.env.ARCANE_E2E_SERVER;
 const PROFILE = resolve(process.env.ARCANE_E2E_PROFILE ?? "test-results-persistent/e2e-chromium");
@@ -80,7 +81,7 @@ test("a button's press feedback and a popup's pop-in, frame by frame, follow the
     await page.goto(url.href);
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     const d = driver(page);
     await d.home();
 
@@ -109,7 +110,7 @@ test("a button's press feedback and a popup's pop-in, frame by frame, follow the
 
     // the pop-in: a locked campaign's requirements popup
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await d.home();
     await d.tap(HOME_BATTLE);
     await d.ready("battle-select");

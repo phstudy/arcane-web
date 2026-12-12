@@ -70,7 +70,7 @@ const battle = [tap(HOME_BATTLE, 0)];
 
 export const FEATURES: readonly Feature[] = [
   // --- web only ---
-  { name: "Connect screen", section: "web", where: "the page itself (`/play/`); the game's start over (a linked account, RETRY) comes back here", screens: ["connect"], e2e: ["content.setup.ts", "home.spec.ts"] },
+  { name: "Connect screen", section: "web", where: "the page itself (`/play/`) in a new tab; it goes on into the game by itself when opened with `?connect` (the desktop program) and when a tab already playing is reloaded (a refresh, or the game's start over: a linked account, RETRY)", screens: ["connect"], e2e: ["content.setup.ts", "home.spec.ts", "served-content.spec.ts", "link-device.spec.ts"] },
   { name: "Content set import", section: "web", where: "Connect screen → Content set: **Import a content set (.zip)**, checked against the release of the server in the Server field when it answers (else on Connect); the status line says whether the browser has one for this server", screens: [], e2e: ["content.setup.ts", "content-update.spec.ts", "content-release.spec.ts"] },
   { name: "App package import", section: "web", where: "Connect screen → Content set: **Import your app package (.apk)**, after the content set (the global backdrop, the title)", screens: [] },
   { name: "Account id", section: "web", where: "Connect screen → Account: the id this browser keeps per server, **Copy**; another account's id entered here plays that account", screens: [], e2e: ["link-device.spec.ts"] },

@@ -9,6 +9,7 @@ import { SQUAD } from "../../src/screens/squad-bindings";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The battle's world view end to end, as a player meets it in a campaign battle: on the player's turn the target
 // reticle lies on the targeted enemy's spawn point (the first valid enemy), at that enemy's reticle scale; a tap on
@@ -57,7 +58,7 @@ test("the target reticle: on the target's spawn point on the player's turn, move
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     await tap(page, 0, HOME_BATTLE);

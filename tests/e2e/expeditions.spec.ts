@@ -31,6 +31,7 @@ import { launchProfile } from "./profile";
 import { tapContinue } from "./battle-continue";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // A club expedition end to end, as a club leader plays it: a new account creates a club over the protocol; the
 // server's admin API (audited) gives it six level-20 units (tier 1's recommended strength). The account opens club
@@ -87,7 +88,7 @@ test("a club leader starts the club expedition, enters its first floor and wins 
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -106,9 +107,9 @@ test("a club leader starts the club expedition, enters its first floor and wins 
       // club adventures' tile names a raid once home asks for them: at the RAIDS lockable feature's level (30 in the
       // v29 set), as the original client's home does
       await api.level(me.id, RAIDS_LEVEL);
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await expect.poll(() => page.evaluate(() => window.__arcaneHome?.raids?.title ?? ""), { timeout: 60_000 }).not.toBe("");
       await snap(page, "home");

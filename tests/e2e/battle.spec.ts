@@ -10,6 +10,7 @@ import { launchProfile } from "./profile";
 import { tapContinue } from "./battle-continue";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect } from "../support/connect";
 
 // A campaign battle end to end, as a player plays it: a new account on a running arcane-server with its battle server
 // (both started by hand: the battle engine helper runs where the server does), the page at its /play/, then home →
@@ -73,7 +74,7 @@ test("a new account wins its first unplayed campaign node with auto battle, and 
     await ensureContent(page);
     await snap(page, "connect");
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
 
     await ready(page, "home");
     await snap(page, "home");

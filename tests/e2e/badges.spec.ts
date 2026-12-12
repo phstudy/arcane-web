@@ -13,6 +13,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The red badges end to end, as a player meets them: a new account (its welcome mail unread) is given over the
 // server's admin API a unit at 2 stars and the tokens and gold for its next star. Home shows the
@@ -73,7 +74,7 @@ test("home, the collection and the unit show what the player can do; reading mai
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // a new account starts in the tutorial battle
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -91,9 +92,9 @@ test("home, the collection and the unit show what the player can do; reading mai
       };
       await give(TOKENS, 25);
       await give(GOLD, 100_000);
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and every guide step (they hold back other taps)
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
 
       // home: COLLECTION counts what the units can do, the inbox its unread mail (with the unread news and the daily login:
@@ -118,9 +119,9 @@ test("home, the collection and the unit show what the player can do; reading mai
       await snap(page, "power_toast");
 
       // the inbox: open the first (unread) mail, then home again: one fewer
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and every guide step (they hold back other taps)
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await tap(page, 0, HOME_INBOX);
       await ready(page, "inbox");

@@ -10,6 +10,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The daily energy gifts end to end, as a player meets them: an account past the gifts' unlock level whose day has the
 // afternoon gifts open opens the daily quests from home. The open gifts head the list (their timer
@@ -94,7 +95,7 @@ test("a daily energy gift: listed first while open, claimed once, its next gift 
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     // the browser's own login (its zone) left the account's day as it was
     expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(timezone);

@@ -6,6 +6,7 @@
 // tests' clones find the set there; a test's own call is then only the check (or the import into a profile of its own).
 import type { Page } from "@playwright/test";
 import { CONTENT_STATUS } from "../../src/screens/connect-status.ts";
+import { expectForm } from "./connect";
 
 /** the variable naming the content set's zip */
 export const CONTENT_ZIP_ENV = "ARCANE_E2E_CONTENT_ZIP";
@@ -30,7 +31,8 @@ export interface ContentSeen {
 }
 
 /** What to do about the content set, given what the connect screen shows once it finished checking. */
-export function contentStep({ status, english }: ContentSeen, where: ContentWhere, zip: string | undefined = process.env[CONTENT_ZIP_ENV]): ContentStep {
+/** `zip`: the content set zip to import (ensureContent passes ARCANE_E2E_CONTENT_ZIP; no default, so a test of this rule is not changed by the variable of the shell it runs in) */
+export function contentStep({ status, english }: ContentSeen, where: ContentWhere, zip: string | undefined): ContentStep {
   if (status === CONTENT_STATUS.checking) throw new Error("the connect screen is still checking for the content set: read its status once it is done");
   // the set the server imported (store.ts linkServed): its own, nothing to import
   if (status === CONTENT_STATUS.served) return { kind: "ready" };
@@ -73,9 +75,10 @@ export async function contentSeen(page: Page): Promise<ContentSeen> {
  * (a stale set kept for want of a zip).
  */
 export async function ensureContent(page: Page, { profile }: { profile?: string } = {}): Promise<{ importMs: number | null; english: readonly string[] }> {
+  await expectForm(page, "ensureContent");
   const where = { origin: new URL(page.url()).origin, profile };
   const seen = await contentSeen(page);
-  const step = contentStep(seen, where);
+  const step = contentStep(seen, where, process.env[CONTENT_ZIP_ENV]);
   if (step.kind === "ready") return { importMs: null, english: seen.english };
   if (step.kind === "fail") throw new Error(step.message);
   const started = performance.now();

@@ -21,6 +21,7 @@ import { NAME_PROMPT } from "../../src/screens/name-prompt";
 import { AgeGateStatus } from "../../src/gen/serverproto_pb";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The first-time experience end to end, as a new player meets it, on a running arcane-server with its battle server:
 //
@@ -74,7 +75,7 @@ async function newAccount(page: Page): Promise<void> {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await ensureContent(page);
-  await page.getByRole("button", { name: "Connect" }).click();
+  await pressConnect(page);
 }
 
 /**
@@ -239,9 +240,9 @@ test("an account that skipped the tutorial: home points at DAILY QUESTS and hold
     await ensureContent(page);
     await skipTutorialFirst(page, { keepGuide: true });
     const connect = async () => {
-      await page.reload();
+      await reloadToForm(page);
       await ensureContent(page);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await expect(page.locator('.screen.home[data-ready="true"]')).toBeVisible({ timeout: 180_000 });
     };
     await connect();
@@ -299,7 +300,7 @@ test("the tournament's guide: a dialog step goes on with its button, a tap-anywh
     url.searchParams.set("e2e", "");
     await page.goto(url.href);
     await page.evaluate(() => localStorage.clear());
-    await page.reload();
+    await reloadToForm(page);
     await ensureContent(page);
     const anonId = await skipTutorialFirst(page, { keepGuide: true });
     // the tournament opens at level 11: every other guide step followed over the protocol, the tournament's kept
@@ -318,9 +319,9 @@ test("the tournament's guide: a dialog step goes on with its button, a tap-anywh
     } finally {
       conn.close();
     }
-    await page.reload();
+    await reloadToForm(page);
     await ensureContent(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await expect(page.locator('.screen.home[data-ready="true"]')).toBeVisible({ timeout: 180_000 });
 
     // home: the bubble, then the pointer at the tournament's tile
@@ -425,7 +426,7 @@ test("the name prompt: asked for by the server, the screen entered next (home af
     await page.goto("about:blank");
     await expect.poll(() => a.merge(p.id, toBinary(PlayerResponseSchema, create(PlayerResponseSchema, { player: p }))), { timeout: 60_000 }).toBe(200);
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     // the first screen after login (home) gives way to the prompt at once, as any screen entered while it is due
     await expect(page.locator(".screen.name-prompt")).toBeVisible({ timeout: 180_000 });
     await expect.poll(() => page.evaluate(() => window.__arcaneNamePrompt?.name ?? null)).toBe(p.username.slice(0, 14));

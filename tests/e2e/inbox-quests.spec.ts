@@ -16,6 +16,7 @@ import { GEMS, HUD_BACK } from "../../src/screens/home-bindings";
 import { HOME_INBOX, HOME_QUESTS } from "../../src/screens/home-quests";
 import { INBOX, POPUP } from "../../src/screens/inbox-bindings";
 import { DAILY, QuestTab, TABS } from "../../src/screens/quests-bindings";
+import { isComplete } from "../../src/screens/quests-data";
 import { AD_REWARD } from "../../src/screens/ad-reward-popup";
 import { CHOOSE } from "../../src/screens/campaign-chests";
 import { PACK } from "../../src/screens/store-bindings";
@@ -23,6 +24,7 @@ import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { packSummary } from "./pack";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The daily loop's claims end to end, as a player does them: a new account on a running arcane-server (no battle
 // server needed) opens the inbox from the home screen, opens the welcome mail and claims its attachments (CLAIM tapped
@@ -82,7 +84,7 @@ test("the welcome mail and a done daily quest are claimed once each, and the hea
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // setup over the protocol, as the same account: daily quests (no tutorial); the check-in quest is done by today's
@@ -94,9 +96,9 @@ test("the welcome mail and a done daily quest are claimed once each, and the hea
     try {
       await conn.call("skip_tutorial", create(SkipTutorialRequestSchema, {}), SkipTutorialResponseSchema);
 
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await snap(page, "home");
       const start = gems(await server());
@@ -211,10 +213,16 @@ test("the welcome mail and a done daily quest are claimed once each, and the hea
       await expect.poll(() => page.evaluate(() => window.__arcaneQuests?.adReward ?? null)).toBeNull();
       const afterVideo = await server();
 
-      // the LIFETIME tab: a new account has no lifetime quest, so the view says every one is complete; DAILY comes back
+      // the LIFETIME tab: a row for each lifetime quest the server holds (a new account starts every quest line), the
+      // done ones checked; DAILY comes back
+      const lifetime = afterVideo.activities.filter((a) => a.type === PlayerActivityType.LIFETIME_PLAYER_ACTIVITY);
+      expect(lifetime.length).toBeGreaterThan(0);
       await tap(page, 0, TABS[QuestTab.Achievements]);
       await ready(page, "achievements");
-      await expect.poll(() => page.evaluate(() => window.__arcaneAchievements ?? null)).toEqual({ rows: [], rewards: [], buttons: [], allComplete: true });
+      await expect.poll(() => page.evaluate(() => window.__arcaneAchievements?.rows.length ?? 0)).toBe(lifetime.length);
+      const achievements = (await page.evaluate(() => window.__arcaneAchievements))!;
+      expect(achievements.allComplete).toBe(false);
+      expect(achievements.rows.filter((r) => r.done)).toHaveLength(lifetime.filter(isComplete).length);
       await snap(page, "lifetime_quests");
       await tap(page, 0, TABS[QuestTab.Daily]);
       await ready(page, "quests");

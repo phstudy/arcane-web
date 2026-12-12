@@ -3,11 +3,13 @@
 // actions (trigger an animation, turn toward something, run up to a target, jump back, …) plus the values of the
 // sequence's bindings. Here each action becomes its kind (script name), when it plays and its fields, with every bound
 // field resolved: to a runtime role (the caster, the target, the target position, the visual's duration, …), or to the
-// prefab's value, or to the field's own fallback.
+// prefab's value, or to the field's own fallback. A unit prefab an action turns a unit into is its unit asset id
+// ("<bundle>/<prefab>"), not an effect object.
 //
 // Positions and offsets are given in three.js space (x mirrored, see unity/skeleton.ts).
 import { mirrorPosition, type Vec3 } from "../unity/skeleton";
 import type { SerializedFile } from "../unity/serialized";
+import { PREFAB_FIELDS } from "./plain";
 import type { PPtr, World } from "./world";
 
 /** what the battle fills in when it plays a sequence, by the runtime binding's place in the sequencer's list (a unit's
@@ -54,8 +56,28 @@ interface At {
   obj: Rec;
 }
 
+/**
+ * A unit prefab's asset id: "<bundle>/<prefab>" by its bundle's container (as gamedata names units, and as they are
+ * baked ahead), else "<bundle>/@<path id>".
+ */
+function unitAssetId(world: World, at: { sf: SerializedFile; pathId: bigint }): string {
+  const bundle = world.bundleOf(at.sf);
+  for (const sf of world.filesOf(bundle)) {
+    for (const o of sf.objects.values()) {
+      if (o.classId !== ASSET_BUNDLE) continue;
+      for (const [path, info] of world.read(sf, o.pathId).m_Container as [string, { asset: PPtr }][]) {
+        if (!path.endsWith(".prefab")) continue;
+        const r = world.resolve(sf, info.asset);
+        if (r && r.sf === at.sf && r.pathId === at.pathId) return `${bundle}/${path.slice(path.lastIndexOf("/") + 1, -".prefab".length)}`;
+      }
+    }
+  }
+  return `${bundle}/@${at.pathId}`;
+}
+
 /** binding value types */
 const GAME_OBJECT = 1;
+const ASSET_BUNDLE = 142;
 const VT = { float: 0, string: 1, gameObject: 2, vector3: 3, subObject: 4, object: 7, color: 8, bool: 9 } as const;
 
 const finite = (v: number) => (Number.isFinite(v) ? v : 0);
@@ -251,7 +273,13 @@ export function readSequence(world: World, sequencer: { sf: SerializedFile; path
     }
     return { object: slot };
   };
-  const resolve = (sf: SerializedFile, pptr: PPtr, fallback: unknown, depth = 0): Bound => {
+  /** the unit prefab a binding holds, as a unit asset id (null: none) */
+  const prefabOf = (b: Rec): Bound | null => {
+    const v = b._objectValue as PPtr | undefined;
+    const r = v && v.pathId !== 0n ? world.resolve(sequencer.sf, v) : null;
+    return r && r.sf.objects.get(r.pathId)?.classId === GAME_OBJECT ? { value: unitAssetId(world, r) } : null;
+  };
+  const resolve = (sf: SerializedFile, pptr: PPtr, fallback: unknown, depth = 0, prefab = false): Bound => {
     const d = defOf(sf, pptr);
     if (!d) return { value: plain(fallback) };
     const role = roles.get(d.k);
@@ -262,7 +290,8 @@ export function readSequence(world: World, sequencer: { sf: SerializedFile; path
       const via = b._bindingDefValue as PPtr | undefined;
       // a sub-object: the object the other binding gives, or the one its sub-object references name by this id
       if (Number(d.def._valueType) === VT.subObject && via && via.pathId !== 0n && depth < 4) return { sub: resolve(sequencer.sf, via, null, depth + 1), id: String(b._stringValue ?? "") };
-      if (via && via.pathId !== 0n && depth < 4) return resolve(sequencer.sf, via, fallback, depth + 1);
+      if (via && via.pathId !== 0n && depth < 4) return resolve(sequencer.sf, via, fallback, depth + 1, prefab);
+      if (prefab) return prefabOf(b) ?? { value: null };
       // an asset (a clip group, as its key); an empty slot plays nothing
       if (Number(d.def._valueType) === VT.object) return { value: clipGroupKey(sequencer.sf, b._objectValue) };
       switch (Number(d.def._valueType)) {
@@ -296,7 +325,7 @@ export function readSequence(world: World, sequencer: { sf: SerializedFile; path
       if (v && typeof v === "object" && "_bindingDefinition" in v) {
         const f = v as { _bindingDefinition: PPtr; _fallbackValue?: unknown };
         const fallback = clipGroupKey(a.sf, f._fallbackValue) ?? f._fallbackValue;
-        fields[k] = f._bindingDefinition.pathId === 0n ? { value: plain(fallback) } : resolve(a.sf, f._bindingDefinition, fallback);
+        fields[k] = f._bindingDefinition.pathId === 0n ? { value: plain(fallback) } : resolve(a.sf, f._bindingDefinition, fallback, 0, PREFAB_FIELDS[kind]?.includes(k) ?? false);
       } else if (v && typeof v === "object" && Array.isArray((v as { m_Curve?: unknown }).m_Curve)) {
         const keys = (v as { m_Curve: { time: number; value: number; inSlope: number; outSlope: number }[] }).m_Curve;
         fields[k] = { curve: keys.flatMap((key) => [key.time, key.value, finite(key.inSlope), finite(key.outSlope)]) };

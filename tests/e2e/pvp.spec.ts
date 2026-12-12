@@ -20,6 +20,7 @@ import { tapContinue } from "./battle-continue";
 import { dragIntoView } from "../support/still-tap";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The arena and the tournament end to end, as a player plays them, on a running arcane-server with its battle server:
 // a new account (tutorial skipped over the protocol) taps BATTLE on the home screen, PVP MODES, the arena tile; in the
@@ -96,7 +97,7 @@ test("a new account plays an arena battle and a tournament attack to their resul
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -116,9 +117,9 @@ test("a new account plays an arena battle and a tournament attack to their resul
         const raised = (await server()).unitInventory;
         expect(raised.map((u) => [Number(u.level), Number(u.rarity), Number(u.gearTier)])).toEqual(owned.map(() => [30, 5, 6]));
       }
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await snap("home");
 

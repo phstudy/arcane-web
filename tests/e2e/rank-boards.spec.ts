@@ -17,6 +17,7 @@ import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { dragIntoView } from "../support/still-tap";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The arena's and the tournament's rank boards end to end, as a player opens them: the arena lobby's WEEKLY and SEASON
 // REWARDS open the league reward tables over the lobby (the player's league marked, the payout countdown), closed again;
@@ -83,7 +84,7 @@ test("the arena's league rewards and the tournament's leaderboard, rank rewards 
     }
     await skipTutorialFirst(page); // guide steps the level unlocked
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // the arena lobby: WEEKLY REWARDS, then SEASON REWARDS
@@ -113,7 +114,7 @@ test("the arena's league rewards and the tournament's leaderboard, rank rewards 
 
     // the tournament lobby: LEADERBOARD, REWARDS, DEFENSE LOG
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await scrollTo(page, HOME_KOTH.tile);
     await tap(page, 0, HOME_KOTH.tile);

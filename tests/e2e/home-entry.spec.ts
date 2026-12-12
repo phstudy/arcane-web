@@ -15,6 +15,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { gotoForm, pressConnect, reloadToForm } from "../support/connect";
 
 // Home's entry sequence beyond the calendars, as a player meets it. A deep link the page is opened with
 // (?link=app://deeplink/Inbox) opens its screen on the first home entry, once. Cards that became unlockable: an account
@@ -75,7 +76,7 @@ test("home entry: the page's deep link once; the card unlock tracker for a spell
     const linked = new URL(url.href);
     linked.searchParams.set("link", "app://deeplink/Inbox");
     await page.goto(linked.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "inbox");
     expect(new URL(page.url()).searchParams.has("link")).toBe(false);
     await snap(page, "deep_link_inbox");
@@ -96,9 +97,9 @@ test("home entry: the page's deep link once; the card unlock tracker for a spell
     await a.post(`players/${p.id}/level`, { level: 10 });
 
     // home: today's daily login first (no change yet brought the spell's chance); CLAIM brings items
-    await page.goto(url.href);
+    await gotoForm(page, url.href);
     await skipTutorialFirst(page, { keepDailyLogin: true }); // the guide steps the level brought
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await ready(page, "daily-login");
     await tap(page, 1, LOGIN.claim);
@@ -119,7 +120,7 @@ test("home entry: the page's deep link once; the card unlock tracker for a spell
     await snap(page, "spell_upgrade");
     // home again: no tracker
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await expect.poll(() => page.evaluate(() => window.__arcaneHomePopup)).not.toBe("cardUnlocks");
     expect(errors).toEqual([]);
@@ -142,7 +143,7 @@ test("the page's deep link with its parameter: a campaign the player has opens i
     url.searchParams.set("e2e", "");
     await page.goto(url.href);
     await page.evaluate(() => localStorage.clear());
-    await page.reload();
+    await reloadToForm(page);
     await ensureContent(page);
     await skipTutorialFirst(page);
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -154,13 +155,13 @@ test("the page's deep link with its parameter: a campaign the player has opens i
     const linked = new URL(url.href);
     linked.searchParams.set("link", `app://deeplink/Campaign?${campaign}:next`);
     await page.goto(linked.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "campaign");
     await page.screenshot({ path: `${SHOTS}/20_deep_link_campaign_map.png` });
     // a node named: the map at that node (the player marker on it), its details opened at once
     linked.searchParams.set("link", `app://deeplink/Campaign?${campaign}:0:0`);
     await page.goto(linked.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "campaign");
     await ready(page, "node-details");
     await page.screenshot({ path: `${SHOTS}/20b_deep_link_campaign_node.png` });
@@ -170,7 +171,7 @@ test("the page's deep link with its parameter: a campaign the player has opens i
     if (closed) {
       linked.searchParams.set("link", `app://deeplink/Campaign?${closed.id as number}`);
       await page.goto(linked.href);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "campaign-requirements");
       await expect.poll(() => page.evaluate(() => window.__arcaneCampaignPopup?.kind ?? null)).toBe("requirements");
       await page.screenshot({ path: `${SHOTS}/20c_deep_link_campaign_requirements.png` });
@@ -178,13 +179,13 @@ test("the page's deep link with its parameter: a campaign the player has opens i
     const group = gd.campaignGroup[gd.campaignGroup.length - 1]!.id as number;
     linked.searchParams.set("link", `app://deeplink/Campaign?${group}`);
     await page.goto(linked.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "campaigns");
     await page.screenshot({ path: `${SHOTS}/21_deep_link_campaign_group.png` });
     // the daily login's link: the inbox, with the daily login over it
     linked.searchParams.set("link", "app://deeplink/DailyLogin");
     await page.goto(linked.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "inbox");
     await ready(page, "daily-login");
     await page.screenshot({ path: `${SHOTS}/22_deep_link_daily_login.png` });
@@ -198,13 +199,13 @@ test("the page's deep link with its parameter: a campaign the player has opens i
     friendConn.close();
     linked.searchParams.set("link", `app://deeplink/Friends?${friend.id}:${invite.searchParams.get("token") ?? ""}`);
     await page.goto(linked.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "friends");
     await expect.poll(() => page.evaluate((name) => window.__arcaneFriends?.rows.some((r) => r.name === name) ?? false, friend.username)).toBe(true);
     expect(await page.evaluate(() => window.__arcaneFriends?.dialog ?? null)).toBeNull();
     await page.screenshot({ path: `${SHOTS}/23_deep_link_friend_invite.png` });
     await page.goto(linked.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "friends");
     await expect.poll(() => page.evaluate(() => window.__arcaneFriends?.dialog ?? null)).not.toBeNull();
     await page.screenshot({ path: `${SHOTS}/24_deep_link_friend_invite_again.png` });
@@ -230,7 +231,7 @@ test("the page's deep link with its parameter: a campaign the player has opens i
     ] as const) {
       linked.searchParams.set("link", link);
       await page.goto(linked.href);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       if (feature && !opened.has(featureId(feature))) {
         await expect.poll(() => page.evaluate(() => window.__arcaneAlertPopup ?? null), { timeout: 60_000, message: `${link}: the locked alert` }).not.toBeNull();
       } else await ready(page, screen);
@@ -247,7 +248,7 @@ test("the page's deep link with its parameter: a campaign the player has opens i
     if (events.length && opened.has(featureId("DAILY_EVENTS"))) {
       linked.searchParams.set("link", `app://deeplink/DailyEvents?${events[0]!.contentId}`);
       await page.goto(linked.href);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "events");
       await expect.poll(() => page.evaluate(() => window.__arcaneEvents?.level ?? null)).toBe("tiers");
       await page.screenshot({ path: `${SHOTS}/31_deep_link_daily_event.png` });

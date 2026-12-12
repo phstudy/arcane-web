@@ -8,6 +8,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The header's home button counts what the home's daily quest button counts (finished daily quests, lifetime quests,
 // passholder quests) on every screen that shows it, as a player meets it: a level-90 account claims today's check-in
@@ -47,7 +48,7 @@ test("the header's home button counts the finished daily quests on an inner scre
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -62,7 +63,7 @@ test("the header's home button counts the finished daily quests on an inner scre
       conn.close();
     }
     await page.reload();
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await expect.poll(() => badge(page, DAILY_BADGE), { timeout: 60_000 }).toBeGreaterThan(0);
     const daily = await badge(page, DAILY_BADGE);

@@ -9,6 +9,7 @@ import { SETTINGS } from "../../src/screens/settings-bindings";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The settings' privacy popups end to end, as a player uses them: PRIVACY SETTINGS shows the three choices ON; CHANGE
 // turns one OFF, and it stays OFF when the popup opens again; PRIVACY / TERMS opens the privacy links, whose privacy
@@ -60,9 +61,9 @@ test("privacy settings: a choice changed stays changed; the privacy links open t
     await conn.login(anonId);
     await conn.call("skip_tutorial", create(SkipTutorialRequestSchema, {}), SkipTutorialResponseSchema);
     conn.close();
-    await page.reload();
+    await reloadToForm(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 1, HUD_SETTINGS);
     await ready(page, "settings");

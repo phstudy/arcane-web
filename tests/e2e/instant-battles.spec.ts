@@ -29,6 +29,7 @@ import { admin } from "./admin";
 import { launchProfile } from "./profile";
 import { dragIntoView } from "../support/still-tap";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // Instant battles (AUTO WIN) of an event tier, as a player meets them. The account (a new one, tutorial skipped over
 // the protocol) is given, through the server's admin import, three stars on the first tier of an event that allows
@@ -124,7 +125,7 @@ test("an event tier's AUTO WIN: a challenge's battle at once, a limited time eve
     // a squad the tier's restriction takes (a level 21+ unit filter, five units and two spells)
     await fieldFullSquad(url.origin, anonId, process.env.ARCANE_CONTENT_DIR!);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // --- the event's tiers ---
@@ -245,7 +246,7 @@ test("an item find battle out of attempts: the club support button beside REFRES
     const a = await admin(url.origin, "instant-battles-find-e2e");
     await a.upload("import", toBinary(PlayerResponseSchema, create(PlayerResponseSchema, { player: given })), { player_id: id });
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // the units' FIND, card by card, until a row of an Elite battle out of attempts

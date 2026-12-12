@@ -6,6 +6,7 @@ import { RELEASE_NAME } from "../../src/content/release";
 import { CONTENT_ZIP_ENV, ensureContent, IMPORT_TIMEOUT } from "../support/content";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
+import { gotoForm, pressConnect } from "../support/connect";
 
 // The content set against the release of the server it plays on, as a player meets it: a browser that never had a
 // set imports the content set's zip (ARCANE_E2E_CONTENT_ZIP, built by the server's tools/data_zip.py from the data it
@@ -45,7 +46,7 @@ async function homeTexts(page: Page, url: string, language: string): Promise<str
   await page.goto(url);
   await page.evaluate((lang) => localStorage.setItem("arcane.prefs", JSON.stringify({ language: lang })), language);
   await page.reload();
-  await page.getByRole("button", { name: "Connect" }).click();
+  await pressConnect(page);
   const home = page.locator('.screen.home[data-ready="true"]');
   const failed = page.locator(".screen .status", { hasText: /^Could not/ });
   await expect(home.or(failed)).toBeVisible({ timeout: 180_000 });
@@ -67,7 +68,7 @@ test("the server's content set imports into a new browser and plays; a language 
   try {
     const url = new URL(SERVER!);
     url.searchParams.set("e2e", "");
-    await page.goto(url.href);
+    await gotoForm(page, url.href);
     expect((await ensureContent(page, { profile: dir })).importMs).not.toBeNull(); // a new browser: imported here
     await skipTutorialFirst(page);
 
@@ -84,7 +85,7 @@ test("the server's content set imports into a new browser and plays; a language 
     // a set of another release's bundle list
     await editMarker(page, (sha) => (sha["asset_bundle_metadata.json"] = "0".repeat(64)));
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await expect(page.locator(".screen .status")).toHaveText(/^Could not connect: the imported content set is not this server's release \(bundle list .*\): import the content set of the server's release$/, { timeout: 60_000 });
   } finally {
     await context.close();

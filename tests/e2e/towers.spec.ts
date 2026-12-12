@@ -21,6 +21,7 @@ import { tapContinue } from "./battle-continue";
 import { dragIntoView } from "../support/still-tap";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // A tower floor end to end, as a player plays it: a new account (tutorial skipped over the protocol) on a running
 // arcane-server with its battle server opens the Tower tile from home, the first Tower of Endurance, the current
@@ -80,7 +81,7 @@ test("a new account fights a tower floor with auto battle; the tower and the squ
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -92,9 +93,9 @@ test("a new account fights a tower floor with auto battle; the tower and the squ
       // tower's status nor shows its progress, as the game's home does
       const me = (await conn.call("player", create(PlayerRequestSchema, {}), PlayerResponseSchema)).player!;
       await (await admin(url.origin, "towers-e2e")).level(me.id, TOWER_LEVEL);
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await expect.poll(() => page.evaluate(() => window.__arcaneHome?.tower ?? null), { timeout: 60_000 }).not.toBeNull();
       test.info().annotations.push({ type: "home tile", description: String(await page.evaluate(() => window.__arcaneHome?.tower)) });
@@ -240,7 +241,7 @@ test("a new account fights a tower floor with auto battle; the tower and the squ
       // a leaderboard contest among the events (when one runs): MILESTONES opens its milestone rewards
       if (sched.lcDefinitions.length) {
         await page.goto(url.href);
-        await page.getByRole("button", { name: "Connect" }).click();
+        await pressConnect(page);
         await ready(page, "home");
         await tap(page, 0, HOME_EVENTS.event);
         await ready(page, "events");

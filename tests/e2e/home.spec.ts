@@ -14,6 +14,7 @@ import { skipTutorialFirst } from "./new-account";
 import { ensureContent } from "../support/content";
 import { passTitleWhenShown } from "../support/title";
 import { withGpu } from "../support/gpu";
+import { pressConnect } from "../support/connect";
 
 // End to end, as a player does it: the client built and served by arcane-server at /play/ (tools/e2e-server.sh, a new
 // database each run), the real content set imported through the connect screen, a new account logged in, and the
@@ -104,7 +105,7 @@ test("import the content set, log in, and the home screen shows the account", as
   await expect(page.locator("input[name=server]")).toHaveValue(new URL(server).origin);
   await expect(page.locator("input[name=account]")).toHaveValue(""); // no account yet: one is made on connect
   await skipTutorialFirst(page); // past the tutorial and the guide steps
-  await page.getByRole("button", { name: "Connect" }).click();
+  await pressConnect(page);
   const home = page.locator('.screen.home[data-ready="true"]');
   const failed = page.locator(".screen .status", { hasText: /^Could not/ });
   await expect(home.or(failed)).toBeVisible({ timeout: 120_000 });
@@ -137,8 +138,11 @@ test("import the content set, log in, and the home screen shows the account", as
   expect(tower?.onScreen).toBe(true);
   await page.mouse.click(tower!.x, tower!.y);
   await expect(page.locator('.screen.towers[data-ready="true"]')).toBeVisible({ timeout: 60_000 });
-  // back on the connect screen, the account id is shown for the player to note down
-  await page.reload();
-  await expect(page.locator("input[name=account]")).toHaveValue(anonId!);
+  // a new tab of the game: the connect screen, the account id shown for the player to note down
+  const tab = await page.context().newPage();
+  await tab.goto(page.url());
+  await expect(tab.locator('.screen.connect[data-connect="form"]')).toBeVisible({ timeout: 60_000 });
+  await expect(tab.locator("input[name=account]")).toHaveValue(anonId!);
+  await tab.close();
   expect(errors).toEqual([]);
 });

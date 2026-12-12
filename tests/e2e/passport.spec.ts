@@ -30,6 +30,7 @@ import { launchProfile } from "./profile";
 import { packSummary } from "./pack";
 import { tapStill } from "../support/still-tap";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The passholder season end to end, as a player uses it. A new account (tutorial skipped over the protocol; raised to
 // the feature's level, given gems and the means to finish the "two tier 2 characters" quest through the server's admin
@@ -86,14 +87,14 @@ test("the passholder season: a quest claimed into a tier, a tier bought once, th
     await page.reload();
     await ensureContent(page);
     const connect = async () => {
-      await page.reload();
+      await reloadToForm(page);
       await ensureContent(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
     };
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;

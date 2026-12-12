@@ -23,7 +23,7 @@ class IndexMode(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         git(self.root, "init", "-q")
-        (self.root / "ok.ts").write_text("export const a = 1;\n")
+        (self.root / "ok.ts").write_text("export const a = 1;\n", encoding="utf-8")
         git(self.root, "add", "ok.ts")
 
     def tearDown(self) -> None:
@@ -38,34 +38,49 @@ class IndexMode(unittest.TestCase):
     def test_rule_catches_the_sample(self) -> None:
         self.assertTrue(public_text.check_text("x", BAD, public_text.load_private(None)))
 
+    def test_a_client_code_address_is_caught_binary_constants_not(self) -> None:
+        private = public_text.Private()
+        for line in ("as the original's Board.Walk (0x" + "A1B2C3) walks them", "Walk 0x" + "1A2B3C4 does not",
+                     "the ids (0x" + "C0FFEE, handed over)",
+                     "(Walk on it, 0x" + "1D2E3F4)"):
+            self.assertTrue(public_text.check_text("x.ts", line, private), line)
+        for line in ("if (offset & 0x80000000) {", "const MAGIC = 0x31524241;", "range = -1; // 0xFFFFFFFF",
+                     "new THREE.Color(0x101018);", "tail: 0x12345678,", "v.getUint32(0, false) !== 0x46534235"):
+            self.assertEqual(public_text.check_text("x.ts", line, private), [], line)
+
     def test_an_untracked_file_does_not_block_a_commit(self) -> None:
-        (self.root / "scratch.ts").write_text(BAD)
+        (self.root / "scratch.ts").write_text(BAD, encoding="utf-8")
         self.assertEqual(public_text.problems(self.root, None, index=True), [])
         self.assertTrue(public_text.problems(self.root, None))  # the full tree check still sees it
 
     def test_staged_content_is_checked_not_the_working_file(self) -> None:
-        (self.root / "ok.ts").write_text(BAD)
+        (self.root / "ok.ts").write_text(BAD, encoding="utf-8")
         git(self.root, "add", "ok.ts")
-        (self.root / "ok.ts").write_text("export const a = 2;\n")  # cleaned in the tree only
+        (self.root / "ok.ts").write_text("export const a = 2;\n", encoding="utf-8")  # cleaned in the tree only
         self.assertTrue(public_text.problems(self.root, None, index=True))
 
-class CommunityInvite(unittest.TestCase):
-    """The invite's own line passes; another invite, or a mention without the invite, is still a private source."""
+class CommunityDiscord(unittest.TestCase):
+    """The community Discord may be named and its posts linked (issues link the report they came from); another
+    server's invite or link is still a private source."""
 
-    def test_only_the_community_invite_passes(self) -> None:
+    def test_the_community_discord_passes_other_servers_not(self) -> None:
         url = public_text.COMMUNITY_URL
-        chat = "Dis" + "cord"  # (assembled: this file is checked too)
+        chat = "Dis" + "cord"
         other = "https://" + chat.lower() + ".gg/SomethingElse"
+        post = f"https://{chat.lower()}.com/channels/{public_text.COMMUNITY_GUILD}/1578252068009803887"
+        old_server = f"https://{chat.lower()}.com/channels/1446452094616993857/1"
 
         def check(line: str) -> list[str]:
             return public_text.check_text("x.md", line, public_text.Private())
 
         self.assertEqual(check(f"Ask on [the community chat]({url}) first."), [])
-        self.assertEqual(check(f"Ask on [{chat}]({url}) first."), [])
-        self.assertEqual(check(f"Ask on {other} first."), ["x.md:1: private source"])
-        self.assertEqual(check(f"found on {chat}"), ["x.md:1: private source"])
-        self.assertEqual(check(f"{url} and {other}"), ["x.md:1: private source"])
+        self.assertEqual(check(f"A player on the community {chat} reported it."), [])
+        self.assertEqual(check(f"Reported on the community {chat} ({post})."), [])
+        self.assertTrue(check(f"Ask on {other} first."))
+        self.assertTrue(check(old_server))
+        self.assertTrue(check(f"{url} and {other}"))
         self.assertEqual(check(f"{chat}: {url}, see " + "you" + "tube"), ["x.md:1: private source"])
+
 
 class PrivateList(unittest.TestCase):
     def test_commit_checks_need_the_private_list(self) -> None:
@@ -79,7 +94,7 @@ class PrivateList(unittest.TestCase):
             (repo / "tools").mkdir()
             (repo / "tools" / "public_text.py").write_bytes(Path(public_text.__file__).read_bytes())
             r = subprocess.run([sys.executable, str(repo / "tools" / "public_text.py"), "--require-private"],
-                               capture_output=True, text=True, env=env, cwd=repo)
+                               capture_output=True, text=True, encoding="utf-8", env=env, cwd=repo)
             self.assertEqual(r.returncode, 2)
             self.assertIn(public_text.DENYLIST_GIT_CONFIG, r.stderr)
         for hook in ("pre-commit", "commit-msg"):

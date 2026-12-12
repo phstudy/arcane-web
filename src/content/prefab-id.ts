@@ -8,7 +8,7 @@ const ASSET_BUNDLE = 142;
 
 /** The root GameObject "@<path id>" of a loaded bundle, or null when no file of it holds such a GameObject. */
 export function prefabById(world: World, bundle: string, ref: string): Resolved | null {
-  if (!/^@\d+$/.test(ref)) return null;
+  if (!/^@-?\d+$/.test(ref)) return null; // a path id is a signed 64-bit number
   const pathId = BigInt(ref.slice(1));
   for (const sf of world.filesOf(bundle)) if (sf.objects.get(pathId)?.classId === GAME_OBJECT) return { sf, pathId };
   return null;

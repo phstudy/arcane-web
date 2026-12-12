@@ -35,6 +35,7 @@ import { launchProfile } from "./profile";
 import { tapContinue } from "./battle-continue";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect } from "../support/connect";
 
 // Friendly brawls end to end between two live players, as they use them: the page's player (A) and a second account
 // (B) on its own connection, made friends over the protocol, both raised past the friendly brawl unlock. A taps
@@ -121,7 +122,7 @@ test("friendly brawls between two players: waiting, rejected, the invite banner,
     a.close();
     await page.goto(url.href);
     await skipTutorialFirst(page); // the guide steps the new level opened
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // --- BATTLE, FRIENDLY BRAWLS: the friendly brawl mode; its tile opens the friendly brawl list: B's row, CHALLENGE
@@ -277,7 +278,7 @@ test("a friendly brawl against a server-played friend, to its result views", asy
     a.close();
     await page.goto(url.href);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     await tap(page, 0, HOME_BATTLE);

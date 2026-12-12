@@ -4,6 +4,7 @@ import { HOME_INBOX } from "../../src/screens/home-quests";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // What the home screen asks of the server each time it shows, as far as a player could see it: the quest chapters are
 // synced (sync_quest_chapters) when home shows, and again when it shows after another screen; the server answers and
@@ -49,7 +50,7 @@ test("home syncs the quest chapters each time it shows", async ({ browserName })
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await expect.poll(() => sent).toBe(1);
     // another screen, then home again: synced again

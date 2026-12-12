@@ -11,6 +11,7 @@ import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
 import { LOADS, tapStill } from "../support/still-tap";
+import { gotoForm, pressConnect } from "../support/connect";
 
 // Settings > REDEEM CODE, as a player uses it: the server's admin makes a code granting 500 gold; the player opens the
 // settings, types it with a space and a dash (the field keeps letters and digits), SUBMIT: the gold opens as a pack
@@ -69,7 +70,7 @@ test("a code from the server's admin is redeemed once from the settings: its ite
       await (await admin(url.origin, "redeem-code-e2e")).post("redemption-codes", { code, items: [{ item_id: GOLD, count: 500 }] });
       const before = gold(await server());
       await skipTutorialFirst(page);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
 
       // --- the settings: the REDEEM CODE row, its field empty
@@ -89,9 +90,9 @@ test("a code from the server's admin is redeemed once from the settings: its ite
       await page.screenshot({ path: `${SHOTS}/02_pack_opening.png` });
 
       // --- the same code again: refused, the alert says so
-      await page.goto(url.href);
+      await gotoForm(page, url.href);
       await skipTutorialFirst(page);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await tapStill(page, 1, HUD_SETTINGS);
       await ready(page, "settings");

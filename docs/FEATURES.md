@@ -46,7 +46,7 @@ views and labels) and `window.__arcaneLocate` (where a node is drawn).
 
 | Name | Where | Screen | Drive it |
 |---|---|---|---|
-| **Connect screen** | the page itself (`/play/`); the game's start over (a linked account, RETRY) comes back here | `connect` | [content.setup.ts](../tests/e2e/content.setup.ts), [home.spec.ts](../tests/e2e/home.spec.ts) |
+| **Connect screen** | the page itself (`/play/`) in a new tab; it goes on into the game by itself when opened with `?connect` (the desktop program) and when a tab already playing is reloaded (a refresh, or the game's start over: a linked account, RETRY) | `connect` | [content.setup.ts](../tests/e2e/content.setup.ts), [home.spec.ts](../tests/e2e/home.spec.ts), [served-content.spec.ts](../tests/e2e/served-content.spec.ts), [link-device.spec.ts](../tests/e2e/link-device.spec.ts) |
 | **Content set import** | Connect screen → Content set: **Import a content set (.zip)**, checked against the release of the server in the Server field when it answers (else on Connect); the status line says whether the browser has one for this server |  | [content.setup.ts](../tests/e2e/content.setup.ts), [content-update.spec.ts](../tests/e2e/content-update.spec.ts), [content-release.spec.ts](../tests/e2e/content-release.spec.ts) |
 | **App package import** | Connect screen → Content set: **Import your app package (.apk)**, after the content set (the global backdrop, the title) |  |  |
 | **Account id** | Connect screen → Account: the id this browser keeps per server, **Copy**; another account's id entered here plays that account |  | [link-device.spec.ts](../tests/e2e/link-device.spec.ts) |

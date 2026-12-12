@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 
 // Each boundary is ESLint's no-restricted-syntax under its own name, so each has its own files and exceptions.
 const restricted = builtinRules.get("no-restricted-syntax");
-const arcane = { rules: { "send-once": restricted, "tap-outside": restricted, "shared-bitmap": restricted, motion: restricted, shaders: restricted, "text-metrics": restricted, "settled-rewards": restricted, frames: restricted, "persistent-profile": restricted, gpu: restricted, underlay: restricted, "frame-step": restricted, "poll-hook": restricted, "battle-continue": restricted, "content-set": restricted, "required-filters": restricted, "server-time": restricted, notice: restricted, "drag-into-view": restricted } };
+const arcane = { rules: { "send-once": restricted, "tap-outside": restricted, "shared-bitmap": restricted, motion: restricted, shaders: restricted, "text-metrics": restricted, "settled-rewards": restricted, frames: restricted, "persistent-profile": restricted, gpu: restricted, underlay: restricted, "frame-step": restricted, "poll-hook": restricted, "battle-continue": restricted, "content-set": restricted, "required-filters": restricted, "server-time": restricted, notice: restricted, "drag-into-view": restricted, "press-connect": restricted } };
 
 const REQUIRED_FILTERS =
   "Read a restriction's required unit / spell filters with requiredUnitFilters / requiredSpellFilters (src/screens/required-filters.ts): " +
@@ -81,6 +81,11 @@ const CONTENT_SET =
   "The browser keeps the set per origin (scheme, host and port): a profile with the set for one server port has none for another. " +
   "ensureContent uses the profile's set when the client accepts it, else imports ARCANE_E2E_CONTENT_ZIP, else fails naming that " +
   "variable; a check written by hand stops at 'None yet', skips the test, or imports into the test's clone (lost with it).";
+
+const PRESS_CONNECT =
+  "Connect with pressConnect(page) from tests/support/connect.ts. The connect screen connects by itself when the page was opened with " +
+  "the connect flag or reloaded in a tab already playing on the server (data-connect=\"auto\"); Connect is then disabled while it " +
+  "connects, so pressing it by hand waits on a disabled button. pressConnect waits for the screen's decision and presses only on the form.";
 
 const TAP_OUTSIDE =
   "Close a popup on a tap outside it with tappedOutside(hits, scrim, ...windows) from src/ui/hit.ts. The hit test returns every node " +
@@ -344,6 +349,16 @@ export default tseslint.config(
     // the helper that taps CONTINUE once its place holds
     ignores: ["tests/e2e/battle-continue.ts"],
     rules: { "arcane/battle-continue": ["error", { selector: "MemberExpression[property.name='continue'][object.property.name='taps']", message: BATTLE_CONTINUE }] },
+  },
+  {
+    basePath: root,
+    files: ["tests/e2e/**/*.ts"],
+    rules: {
+      "arcane/press-connect": [
+        "error",
+        { selector: "CallExpression[callee.property.name='getByRole'][arguments.1.properties.0.value.value='Connect']", message: PRESS_CONNECT },
+      ],
+    },
   },
   {
     basePath: root,

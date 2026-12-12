@@ -12,6 +12,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { gotoForm, pressConnect } from "../support/connect";
 
 // The exchanges end to end, as a player uses them: a new account raised to level 30 (the exchanges open at 12) taps
 // home's EXCHANGE: the store opens on its exchange tab, on the first exchange (its name in the header, its offers with
@@ -65,7 +66,7 @@ test("home's EXCHANGE opens the exchanges; an offer is bought once from its popu
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -80,9 +81,9 @@ test("home's EXCHANGE opens the exchanges; an offer is bought once from its popu
       // fewer gems than REFRESH costs (50), set while the page is away (an online account's counts are the client's)
       await api.post(`players/${playerId}/items`, { item_id: GEMS, delta: Number(10n - count(await server(), GEMS)) });
       const toExchange = async () => {
-        await page.goto(url.href);
+        await gotoForm(page, url.href);
         await skipTutorialFirst(page);
-        await page.getByRole("button", { name: "Connect" }).click();
+        await pressConnect(page);
         await ready(page, "home");
         await tap(page, 0, HOME_EXCHANGE);
         await ready(page, "store");

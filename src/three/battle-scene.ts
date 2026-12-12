@@ -12,13 +12,11 @@
 //   units' spawn points with the battle composer, shakes, and hands over to the victory cameras.
 import { mainCameraDraws } from "./main-camera";
 import * as THREE from "three";
-import { ModelClipMaterials } from "./model-clip-materials";
-import { Animator } from "../battle/animator";
 import { BattleCamera } from "./battle-camera";
 import { facingDirection, TURN_RATE } from "../battle/placement";
 import { HIT_RIM, HIT_RIM_PROPS, HIT_S, HIT_SCALE, startsReaction } from "../battle/hit-reaction";
 import { lookRotation, SequencePlayer, sequenceLength, type Actor } from "../battle/sequence";
-import { materialStackOf, type MaterialPropertyStack } from "./material-stack";
+import { disposeForm, formActor, formChanges, unitForm, type ActingUnit } from "./unit-form";
 import { BattleEffects } from "./battle-effects";
 import type { ArenaCamera } from "../content/arena";
 import { DEFAULT_COMPOSER } from "../content/plain";
@@ -65,24 +63,18 @@ const DAMAGED_AT = 0.4;
 /** the animator parameter for a damaged idle */
 const DAMAGED = "damaged";
 
-interface SceneUnit {
+interface SceneUnit extends ActingUnit {
   id: number;
   team: number;
-  model: Unit;
-  animator: Animator | null;
-  /** the model's clip actions by controller clip index */
-  actions: Map<number, THREE.AnimationAction>;
-  /** the material values its clips drive, set on its renderers after each pose */
-  clipMaterials: ModelClipMaterials;
-  /** where the battle has it (scene space) */
-  sim: THREE.Vector3;
+  /** the model it shows now (its form's) */
+  readonly model: Unit;
   /** the bootstrap unit's type */
   unitType: number;
   /** its spawn point (scene space, on the ground): what the camera frames */
   spawn: THREE.Vector3;
   autoTarget: number | null;
-  /** dying: only the death trigger reaches it; null: alive */
-  dyingFor: number | null;
+  /** at or below the damaged health share (its animator idles damaged) */
+  damaged: boolean;
   /** how long its death lasts (s) */
   dyingTotal: number;
   /** its death sequence while it plays (null: none) */
@@ -92,13 +84,6 @@ interface SceneUnit {
   tracked: boolean;
   /** real seconds its hit reaction lasts on */
   hitFor: number;
-  /** its material property stack, and the hit reaction's entries in it */
-  materials: MaterialPropertyStack;
-  hitEntries: number[];
-  /** the casting highlight's tint and outline entries on its material stack (0: none) */
-  castEntries: number[];
-  /** model height in the bind pose */
-  height: number;
   actor: Actor;
 }
 
@@ -169,23 +154,30 @@ export class BattleScene {
     if (sameHighlight(this.highlighted, targets) && dimOthers === this.highlightDims) return;
     this.highlighted = targets && [...targets];
     this.highlightDims = dimOthers;
-    for (const u of this.units.values()) {
-      const e = u.castEntries;
-      if (!targets) {
-        u.materials.end(e[0]!, CAST_TINT);
-        u.materials.end(e[1]!, CAST_OUTLINE);
-        e[0] = e[1] = 0;
-        continue;
-      }
-      const valid = targets.includes(u.id);
-      const tint = valid ? CAST_ALLY_TINT : dimOthers ? CAST_DIM_TINT : CAST_ENEMY_TINT;
-      e[0] = u.materials.setColor(e[0]!, CAST_TINT, tint[0], tint[1], tint[2], tint[3]);
-      if (valid) e[1] = u.materials.setColor(e[1]!, CAST_OUTLINE, 1, 1, 1, 1);
-      else {
-        u.materials.end(e[1]!, CAST_OUTLINE);
-        e[1] = 0;
-      }
+    for (const u of this.units.values()) this.highlight(u);
+  }
+
+  /** a unit's casting highlight as the one aimed now has it */
+  private highlight(u: SceneUnit): void {
+    const targets = this.highlighted;
+    if (!targets) return this.unhighlight(u);
+    const e = u.form.castEntries;
+    const valid = targets.includes(u.id);
+    const tint = valid ? CAST_ALLY_TINT : this.highlightDims ? CAST_DIM_TINT : CAST_ENEMY_TINT;
+    e[0] = u.form.materials.setColor(e[0]!, CAST_TINT, tint[0], tint[1], tint[2], tint[3]);
+    if (valid) e[1] = u.form.materials.setColor(e[1]!, CAST_OUTLINE, 1, 1, 1, 1);
+    else {
+      u.form.materials.end(e[1]!, CAST_OUTLINE);
+      e[1] = 0;
     }
+  }
+
+  /** a unit's tint and outline go back */
+  private unhighlight(u: SceneUnit): void {
+    const e = u.form.castEntries;
+    u.form.materials.end(e[0]!, CAST_TINT);
+    u.form.materials.end(e[1]!, CAST_OUTLINE);
+    e[0] = e[1] = 0;
   }
 
   /** Sizes the drawing buffer (device pixels). */
@@ -211,7 +203,7 @@ export class BattleScene {
     const scale = refs?.reticleScale ?? 1;
     if (mode !== 1) return { position: u.spawn.clone(), scale };
     const p = new THREE.Vector3();
-    if (!refs?.reticlePosition(p)) p.copy(u.model.object3d.position).add(new THREE.Vector3(0, u.height * 0.6, 0));
+    if (!refs?.reticlePosition(p)) p.copy(u.model.object3d.position).add(new THREE.Vector3(0, u.form.height * 0.6, 0));
     return { position: p, scale };
   }
 
@@ -232,31 +224,29 @@ export class BattleScene {
 
   /** the state a unit's animator is in (its base layer), for tests */
   animationOf(id: number): string {
-    return this.units.get(id)?.animator?.stateName(0) ?? "";
+    return this.units.get(id)?.form.animator?.stateName(0) ?? "";
   }
 
   /** Puts a unit's model at its battle position (scene space), facing its side's travel direction; a unit of the same
    *  id goes first. `spawn` is its spawn point (null: the world origin). */
   /** `unitType`: the bootstrap unit's type (0 a unit of the squad; others e.g. hidden by an intro cinematic) */
-  addUnit(id: number, team: number, model: Unit, at: THREE.Vector3, spawn: THREE.Vector3 | null, unitType = 0): void {
+  addUnit(id: number, team: number, model: Unit, at: THREE.Vector3, spawn: THREE.Vector3 | null, unitType = 0, prefab = ""): void {
     this.removeUnit(id);
     model.object3d.position.copy(at);
     model.object3d.quaternion.copy(lookRotation(this.travel(team)));
     this.scene.add(model.object3d);
-    model.object3d.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(model.object3d);
-    const height = Number.isFinite(box.max.y) && box.max.y > at.y + 0.2 ? box.max.y - at.y : 2;
-    const animator = model.controller ? animatorOf(model) : null;
     const u: SceneUnit = {
       id,
       team,
-      model,
-      animator,
-      actions: new Map(),
-      clipMaterials: new ModelClipMaterials(model),
+      form: unitForm(model, prefab, at),
+      own: null,
+      get model() {
+        return this.form.model;
+      },
       sim: at.clone(),
       spawn: spawn ? spawn.clone() : new THREE.Vector3(),
       autoTarget: null,
+      damaged: false,
       dyingFor: null,
       death: null,
       gone: false,
@@ -264,21 +254,12 @@ export class BattleScene {
       tracked: true,
       unitType,
       hitFor: 0,
-      materials: materialStackOf(model.object3d, model.stackIncludes),
-      hitEntries: [0, 0, 0],
-      castEntries: [0, 0],
-      height,
       actor: null as unknown as Actor,
     };
-    u.actor = {
-      object3d: model.object3d,
-      animator: animator && { setTrigger: (n) => animator.setTrigger(n), setFloat: (n, v) => animator.setFloat(n, v) },
-      alive: () => u.dyingFor === null,
-      dead: () => u.dyingFor !== null,
-      simPosition: () => u.sim.clone(),
-      ...(model.refs ? { subObject: model.refs.subObject, hitPosition: model.refs.hitPosition } : {}),
-      materials: u.materials,
-    };
+    u.actor = formActor(
+      u,
+      formChanges(u, { units: () => this.units.values(), model: (prefab) => this.forms(prefab), leave: (x) => this.leaveForm(x), enter: (x) => this.enterForm(x) }),
+    );
     this.units.set(id, u);
     this.pose(u);
   }
@@ -287,9 +268,25 @@ export class BattleScene {
     this.cameraRig.release(id);
     const u = this.units.get(id);
     if (!u) return;
-    u.model.object3d.removeFromParent(); // whatever the model's own dispose does
-    u.model.dispose();
+    disposeForm(u.form);
+    if (u.own) disposeForm(u.own);
     this.units.delete(id);
+  }
+
+  /** the model of a unit prefab ("<bundle>/<prefab>" or "<bundle>/@<path id>") a unit may take as its form; null: none */
+  forms: (prefab: string) => Unit | null = () => null;
+
+  /** the hit reaction and the casting highlight leave the form a unit shows */
+  private leaveForm(u: SceneUnit): void {
+    this.endHit(u);
+    this.unhighlight(u);
+  }
+
+  /** the form a unit shows now takes its damaged idle, the casting highlight and its pose */
+  private enterForm(u: SceneUnit): void {
+    u.form.animator?.setBool(DAMAGED, u.damaged);
+    this.highlight(u);
+    this.pose(u);
   }
 
   removeAll(): void {
@@ -324,7 +321,10 @@ export class BattleScene {
   }
 
   setHealth(id: number, share: number): void {
-    this.units.get(id)?.animator?.setBool(DAMAGED, share <= DAMAGED_AT);
+    const u = this.units.get(id);
+    if (!u) return;
+    u.damaged = share <= DAMAGED_AT;
+    u.form.animator?.setBool(DAMAGED, u.damaged);
   }
 
   /** A hit of `amount` damage: the unit reacts (battle/hit-reaction.ts). */
@@ -334,17 +334,17 @@ export class BattleScene {
     u.hitFor = HIT_S;
     u.model.object3d.scale.setScalar(HIT_SCALE);
     const c = HIT_RIM.color[1];
-    u.hitEntries[0] = u.materials.setFloat(u.hitEntries[0]!, HIT_RIM.min[0], HIT_RIM.min[1]);
-    u.hitEntries[1] = u.materials.setFloat(u.hitEntries[1]!, HIT_RIM.max[0], HIT_RIM.max[1]);
-    u.hitEntries[2] = u.materials.setColor(u.hitEntries[2]!, HIT_RIM.color[0], c[0], c[1], c[2], c[3]);
+    u.form.hitEntries[0] = u.form.materials.setFloat(u.form.hitEntries[0]!, HIT_RIM.min[0], HIT_RIM.min[1]);
+    u.form.hitEntries[1] = u.form.materials.setFloat(u.form.hitEntries[1]!, HIT_RIM.max[0], HIT_RIM.max[1]);
+    u.form.hitEntries[2] = u.form.materials.setColor(u.form.hitEntries[2]!, HIT_RIM.color[0], c[0], c[1], c[2], c[3]);
   }
 
   private endHit(u: SceneUnit): void {
     u.hitFor = 0;
     u.model.object3d.scale.setScalar(1);
     HIT_RIM_PROPS.forEach((p, i) => {
-      u.materials.end(u.hitEntries[i]!, p);
-      u.hitEntries[i] = 0;
+      u.form.materials.end(u.form.hitEntries[i]!, p);
+      u.form.hitEntries[i] = 0;
     });
   }
 
@@ -368,7 +368,7 @@ export class BattleScene {
     if (sequence) {
       u.death = new SequencePlayer(sequence, { host: this.effects, caster: u.actor, target: null, targetPos: null, originPos: null, duration });
       this.sequences.push({ source: -1, player: u.death });
-    } else u.animator?.setTrigger("die");
+    } else u.form.animator?.setTrigger("die");
   }
 
   /** The battle ended: every death still playing ends at once (its sequence stopped), its unit gone. */
@@ -436,7 +436,7 @@ export class BattleScene {
     if (!u || !u.model.object3d.visible) return null;
     const p = new THREE.Vector3();
     if (u.model.refs) return u.model.refs.healthBarPosition(u.model.object3d, p) ? p : p.set(0, 0, 0);
-    return p.copy(u.model.object3d.position).add(new THREE.Vector3(0, u.height + BAR_GAP, 0));
+    return p.copy(u.model.object3d.position).add(new THREE.Vector3(0, u.form.height + BAR_GAP, 0));
   }
 
   /** The canvas pixel (y down) of a scene point; null when it is behind the camera. */
@@ -454,7 +454,7 @@ export class BattleScene {
   middleAt(id: number, width: number, height: number): { x: number; y: number } | null {
     const u = this.units.get(id);
     if (!u) return null;
-    return this.project(u.model.object3d.position.clone().add(new THREE.Vector3(0, u.height * 0.6, 0)), width, height);
+    return this.project(u.model.object3d.position.clone().add(new THREE.Vector3(0, u.form.height * 0.6, 0)), width, height);
   }
 
   /**
@@ -482,7 +482,7 @@ export class BattleScene {
     if (refs) return refs.touchPoint(longPress, out);
     // a placeholder (a model that did not convert) is touched at its middle
     if (u.model.failed === undefined) return false;
-    out.copy(u.model.object3d.position).add(new THREE.Vector3(0, u.height * 0.6, 0));
+    out.copy(u.model.object3d.position).add(new THREE.Vector3(0, u.form.height * 0.6, 0));
     return true;
   }
 
@@ -517,7 +517,7 @@ export class BattleScene {
         u.hitFor -= realDt;
         if (u.hitFor <= 0) this.endHit(u);
       }
-      u.animator?.update(u.model.animatorUnscaled ? realDt : dt);
+      u.form.animator?.update(u.model.animatorUnscaled ? realDt : dt);
       this.pose(u);
     }
     this.frameCamera(dt);
@@ -526,11 +526,11 @@ export class BattleScene {
 
   /** the animator's clips on the model's mixer */
   private pose(u: SceneUnit): void {
-    const a = u.animator;
+    const a = u.form.animator;
     if (!a) return;
-    for (const action of u.actions.values()) action.setEffectiveWeight(0);
+    for (const action of u.form.actions.values()) action.setEffectiveWeight(0);
     for (const p of a.pose()) {
-      let action = u.actions.get(p.clip);
+      let action = u.form.actions.get(p.clip);
       if (!action) {
         const clip = u.model.clips.get(a.clipName(p.clip));
         if (!clip) continue;
@@ -538,14 +538,14 @@ export class BattleScene {
         action.setLoop(THREE.LoopRepeat, Infinity);
         action.timeScale = 0;
         action.play();
-        u.actions.set(p.clip, action);
+        u.form.actions.set(p.clip, action);
       }
       action.enabled = true;
       action.setEffectiveWeight(action.getEffectiveWeight() + p.weight);
       action.time = Math.min(p.time, Math.max(0, action.getClip().duration - 1e-4));
     }
     u.model.mixer.update(0);
-    u.clipMaterials.apply();
+    u.form.clipMaterials.apply();
   }
 
   private frameCamera(dt: number): void {
@@ -596,15 +596,4 @@ export class BattleScene {
     // the browser keeps only a few WebGL contexts: give this one back now, not when the canvas is collected
     this.renderer.forceContextLoss();
   }
-}
-
-/** a unit's animator over its controller and the model's clips */
-function animatorOf(model: Unit): Animator {
-  const c = model.controller!;
-  const clip = (i: number) => model.clips.get(c.clips[i] ?? "");
-  return new Animator(
-    c,
-    (i) => clip(i)?.duration ?? 0,
-    (i) => clip(i)?.userData.loop === true,
-  );
 }

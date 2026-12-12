@@ -11,6 +11,7 @@
 //   reticle's enemy; a summon waits for a spawn point; tapping the waiting card again cancels;
 // - a cast the socket cannot send (reconnecting) is not kept for later: its card is dropped and the tap says so.
 import type { BattleLib_Bootstrap_Ability } from "../gen/serverproto_pb";
+import { battleUnits } from "./effect-visuals";
 import type { PlayerMessage } from "./socket";
 import type { BattleState, BattleUnit, Card } from "./state";
 
@@ -71,17 +72,13 @@ const hasEffect = (u: BattleUnit, type: number) => u.effects.some((e) => e.iconT
 export const isStealthed = (u: BattleUnit): boolean => hasEffect(u, EFFECT_STEALTH) || hasEffect(u, EFFECT_STASIS);
 export const isTaunting = (u: BattleUnit): boolean => !isStealthed(u) && EFFECTS_TAUNT.some((t) => hasEffect(u, t));
 
-/** the bootstrap unit a battle unit came from (a summoned one's, by its definition), if any */
+/** the bootstrap unit a battle unit came from (a summoned one's, a unit or spell adds: by its definition), if any */
 function bootstrapUnitOf(state: BattleState, u: BattleUnit) {
   const b = state.init.bootstrap;
   if (!b) return undefined;
-  for (const p of b.players)
-    for (const sq of p.squads)
-      for (const bu of sq.units) {
-        if (u.bootstrapId !== 0 && bu.bootstrapUniqueId === u.bootstrapId) return bu;
-        if (u.bootstrapId === 0) for (const a of bu.abilities) if (a.addUnit && a.addUnit.definitionId === u.definitionId) return a.addUnit;
-      }
-  return undefined;
+  const squads = new Set(b.players.flatMap((p) => p.squads.flatMap((sq) => sq.units)));
+  if (u.bootstrapId !== 0) return [...squads].find((bu) => bu.bootstrapUniqueId === u.bootstrapId);
+  return battleUnits(b).find((bu) => !squads.has(bu) && bu.definitionId === u.definitionId);
 }
 
 /** why a tapped enemy cannot be the target: the taunting enemies to attack instead, or it is stealthed / in stasis */

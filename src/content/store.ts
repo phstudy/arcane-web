@@ -47,7 +47,8 @@ interface Marker {
 /** The served set's index (SERVED_PATH); undefined when the server serves none (404); throws when it cannot be read. */
 export async function fetchServedIndex(fetchFn: (url: string) => Promise<Response> = (url) => fetch(url, { cache: "no-cache" })): Promise<{ release: string; sha256: SetHashes } | undefined> {
   const res = await fetchFn(SERVED_PATH);
-  if (res.status === 404) return undefined;
+  // none served: 204 (a 404 from a server before it answered so)
+  if (res.status === 204 || res.status === 404) return undefined;
   if (!res.ok) throw new Error(`the server did not answer its content set (HTTP ${res.status})`);
   const o = (await res.json()) as { release?: unknown; sha256?: unknown };
   const sha256 = o.sha256 as Record<string, unknown> | null | undefined;

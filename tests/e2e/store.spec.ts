@@ -28,6 +28,7 @@ import { admin } from "./admin";
 import { packSummary } from "./pack";
 import { ensureContent } from "../support/content";
 import { tapStill } from "../support/still-tap";
+import { gotoForm, pressConnect, reloadToForm } from "../support/connect";
 
 // The store end to end, as a player uses it: a new account on a running arcane-server opens the store from the home
 // screen, takes a free gem pack on the gems tab (FREE tapped twice: one purchase; the pack opening lists the gems;
@@ -86,7 +87,7 @@ test("a free gem pack and a gem-priced chest are bought once each; the pack open
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -243,7 +244,7 @@ test("a friend gift pack: the friend picked, then bought as any item", async ({ 
     conn.close();
     /** connected, the store open on the gift pack: its price button, scrolled to (null: the store offers none now) */
     const toGiftPack = async () => {
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await tap(page, 0, HOME_STORE);
       await ready(page, "store");
@@ -287,7 +288,7 @@ test("a friend gift pack: the friend picked, then bought as any item", async ({ 
     expect(await page.locator(".screen.friend-gift").count()).toBe(0);
     // gems for the gift pack: the admin API, as a purchase would, the page away meanwhile (an online account's counts
     // are the client's until it connects again)
-    await page.reload();
+    await reloadToForm(page);
     await (await admin(url.origin, "store-gift-e2e")).post(`players/${publicId}/items`, { item_id: GEMS, delta: 10_000 });
     const gift = (await toGiftPack())!;
     await press(gift);
@@ -345,7 +346,7 @@ test("a friend gift pack from a friend's row: the details for that friend, bough
     /** the friend list (a deep link), the friend's gift pack button tapped */
     const tapGiftPack = async () => {
       await page.goto(linked.href);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "friends");
       await expect.poll(() => page.evaluate((name) => window.__arcaneFriends?.rows.findIndex((r) => r.name === name) ?? -1, friend.username)).toBeGreaterThanOrEqual(0);
       const row = await page.evaluate((name) => window.__arcaneFriends!.rows.findIndex((r) => r.name === name), friend.username);
@@ -358,7 +359,7 @@ test("a friend gift pack from a friend's row: the details for that friend, bough
     await snap(page, "friend_gift_locked");
     // open: the details for the friend
     await api.level(me.id, 30);
-    await page.goto(url.href);
+    await gotoForm(page, url.href);
     await skipTutorialFirst(page); // the guide steps the new level opened
     await tapGiftPack();
     await ready(page, "friend-gift-details");

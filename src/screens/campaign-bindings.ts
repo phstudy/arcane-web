@@ -158,6 +158,10 @@ export const VIEW = {
   mapButtons: "Overlay Canvas/Map Selector/Map Selector Layout",
   /** opens the campaign's info popup */
   info: "Overlay Canvas/Map Selector/Info button",
+  /** the book: opens the collection */
+  roster: "Overlay Canvas/Map Selector/roster_btn",
+  /** the card pack: the campaign's store (its store tabs alone); shown only while the store has one of them */
+  store: "Overlay Canvas/Map Selector/Store Button",
 } as const;
 const ROOT = "Selected Offset Root";
 export const MAP_BUTTON = {
@@ -232,6 +236,8 @@ export interface MapData {
   supportRequest?: string | null;
   /** the bonus loot info button shows (bonus-loot-details.ts bonusLootShown) */
   bonusLoot?: boolean;
+  /** the campaign's store tabs (its own and its Elite campaign's) the store has now: none, no store button */
+  storeTabs?: readonly bigint[];
 }
 
 /** The tile put on a node's marker. */
@@ -251,6 +257,8 @@ export function applyCampaignBindings(view: UiTree, world: UiTree, data: MapData
   const root = view.root;
   setText(root.find(VIEW.title), loc.t(data.nameKey));
   setActive(root.find(BONUS_INFO), !!data.bonusLoot);
+  // the game shows the store button only for a campaign with a store tab the store has (none for most campaigns)
+  setActive(root.find(VIEW.store), !!data.storeTabs?.length);
   // the club support button in its "nothing asked yet" state: the request button, no claim, no timer
   setActive(root.find(SUPPORT.root), !!data.supportRequest);
   if (data.supportRequest) {

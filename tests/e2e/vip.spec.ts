@@ -18,6 +18,7 @@ import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
 import { LOADS, tapStill } from "../support/still-tap";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // Home's VIP button, as a player uses it: a new account raised to level 30 (VIP opens at 12) sees JOIN NOW on home;
 // a tap opens the store on its VIP tab (the content set's constants.storeTabs.vipTab; arcane-server serves one, in the
@@ -55,7 +56,7 @@ test("home's VIP button opens the store on its VIP tab", async ({ browserName })
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -72,9 +73,9 @@ test("home's VIP button opens the store on its VIP tab", async ({ browserName })
     } finally {
       conn.close();
     }
-    await page.reload();
+    await reloadToForm(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await page.screenshot({ path: `${SHOTS}/00_home.png` });
 

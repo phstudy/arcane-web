@@ -21,6 +21,7 @@ import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { packSummary } from "./pack";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The store's stamp card end to end, as a player uses it: an account with gems opens the store; the stamp panel shows
 // folded under the header with the month's card (its slots, none stamped); its arrow unfolds it; its "i" opens the
@@ -102,7 +103,7 @@ test("the stamp card: the panel unfolds, its how-to turns its pages, a purchase'
       expect(before.stampedSlots.filter((t) => t !== 0)).toHaveLength(0);
 
       await skipTutorialFirst(page);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await tap(page, 0, HOME_STORE);
       await ready(page, "store");

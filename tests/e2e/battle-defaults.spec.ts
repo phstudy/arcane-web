@@ -11,6 +11,7 @@ import { launchProfile } from "./profile";
 import { tapContinue } from "./battle-continue";
 import { ensureContent } from "../support/content";
 import { tapBattleControl } from "../support/battle-taps";
+import { gotoForm, pressConnect } from "../support/connect";
 
 // How battles start and end per mode, end to end: a campaign battle starts with auto battle off at the lowest speed;
 // the player turns auto battle on and the speed up and forfeits; the next campaign battle starts with both as left.
@@ -107,7 +108,7 @@ test("battle defaults: auto battle and speed kept per mode, the arena's never-ke
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // a first campaign battle: auto battle off, the lowest speed
@@ -129,9 +130,9 @@ test("battle defaults: auto battle and speed kept per mode, the arena's never-ke
     expect((await battle(page)).victory).toBeNull();
     await tapContinue(page);
     await ready(page, "campaign");
-    await page.goto(url.href);
+    await gotoForm(page, url.href);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // the next campaign battle starts as the last one was left
@@ -146,9 +147,9 @@ test("battle defaults: auto battle and speed kept per mode, the arena's never-ke
     // an arena battle: auto battle off even with auto battle kept as on for it
     const player = await page.evaluate(() => Object.keys(localStorage).find((k) => k.startsWith("arcane.player."))!);
     await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? "{}"), "autobattle-enabled-pvp": true })), player);
-    await page.goto(url.href);
+    await gotoForm(page, url.href);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 0, HOME_BATTLE);
     await ready(page, "battle-select");

@@ -14,6 +14,7 @@ import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { tapContinue } from "./battle-continue";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The battle screen's own views end to end, as a player meets them: a new account (tutorial skipped over the protocol)
 // on a running arcane-server with its battle server starts its first campaign battle. The wipe covers the loading and
@@ -99,7 +100,7 @@ test("the battle's own views: wipe, tooltip, cast alert, menu with pause and tog
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -108,9 +109,9 @@ test("the battle's own views: wipe, tooltip, cast alert, menu with pause and tog
     try {
       await conn.call("skip_tutorial", create(SkipTutorialRequestSchema, {}), SkipTutorialResponseSchema);
       const me = (await conn.call("player", create(PlayerRequestSchema, {}), PlayerResponseSchema)).player!;
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
 
       // --- a campaign battle ---
@@ -181,9 +182,9 @@ test("the battle's own views: wipe, tooltip, cast alert, menu with pause and tog
       await ready(page, "campaign");
 
       // --- an arena battle: both players shown ---
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await tap(page, 0, HOME_BATTLE);
       await ready(page, "battle-select");

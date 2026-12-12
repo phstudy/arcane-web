@@ -17,6 +17,7 @@ import { launchProfile } from "./profile";
 import { tapContinue } from "./battle-continue";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The campaign beyond its first battle, as a player meets it: a new account (tutorial skipped over the protocol) taps a
 // locked campaign and reads its entry requirements; opens the Grand Campaign and its info; on the first node AUTO-WIN
@@ -68,7 +69,7 @@ test("entry requirements, campaign info, AUTO-WIN: what it needs, then a run onc
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -77,9 +78,9 @@ test("entry requirements, campaign info, AUTO-WIN: what it needs, then a run onc
     const server = async () => (await conn.call("player", create(PlayerRequestSchema, {}), PlayerResponseSchema)).player!;
     try {
       await conn.call("skip_tutorial", create(SkipTutorialRequestSchema, {}), SkipTutorialResponseSchema);
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
 
       // --- a locked campaign: its entry requirements ---
@@ -139,9 +140,9 @@ test("entry requirements, campaign info, AUTO-WIN: what it needs, then a run onc
       const api = await admin(url.origin, "campaign-e2e");
       await api.post(`players/${me.id}/level`, { level: 10 });
       await api.post(`players/${me.id}/units`, { units: me.unitInventory.map((u) => Number(u.definitionId)).slice(0, 50), rarity: 3, level: 35, gear_tier: 3 });
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await openCampaigns();
       await tap(page, 0, `${SELECTOR.cards}/Viewport/Content/#${cards.findIndex((c) => !c.locked)}`);

@@ -23,6 +23,7 @@ export const TABS = {
   window: `${O}/BG (1)`,
   close: `${O}/Close Button`,
   scroll: `${O}/Tabs Scroll View Canvas/Scroll View`,
+  viewport: `${O}/Tabs Scroll View Canvas/Scroll View/Viewport`,
   content: `${O}/Tabs Scroll View Canvas/Scroll View/Viewport/Content`,
 } as const;
 /** below each tab */

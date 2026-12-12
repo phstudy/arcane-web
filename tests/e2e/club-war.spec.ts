@@ -28,6 +28,7 @@ import { launchProfile } from "./profile";
 import { tapContinue } from "./battle-continue";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // A club war end to end under the standard rules (wars on their schedule, a club takes part only with enough registered
 // members), as a club plays it: a new account creates a club over the protocol and the server's admin API (audited)
@@ -98,16 +99,16 @@ test("a club registers for the club conquest with enough members; in its attack 
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
     let conn = new Connection(url.origin);
     await conn.login(anonId);
     const reconnect = async () => {
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
     };
     try {

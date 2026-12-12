@@ -24,6 +24,7 @@ import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
 import { LOADS, tapStill } from "../support/still-tap";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // Home's club requests gift box, as a player uses it: in a club with no request waiting, home shows no box; once a
 // clubmate asks for support, home (entered again) shows the box with 1; a tap opens the club's REQUESTS with that
@@ -45,9 +46,9 @@ async function ready(page: Page, screen: string): Promise<void> {
 }
 
 async function enterHome(page: Page): Promise<void> {
-  await page.reload();
+  await reloadToForm(page);
   await skipTutorialFirst(page);
-  await page.getByRole("button", { name: "Connect" }).click();
+  await pressConnect(page);
   await ready(page, "home");
 }
 
@@ -68,10 +69,10 @@ test("home's club requests gift box counts a clubmate's support request and open
     await page.goto(url.href);
     await page.evaluate(() => localStorage.clear());
     await page.evaluate(() => localStorage.setItem("arcane.prefs", JSON.stringify({ language: "English" })));
-    await page.reload();
+    await reloadToForm(page);
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;

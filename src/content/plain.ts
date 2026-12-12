@@ -1,6 +1,7 @@
 // The content set's plain values the main thread uses as well as the asset worker: model and bundle names, the battle
 // camera's composer defaults. No decoder code: screens import these as values (src/content's other modules only as
 // types; the lint boundary keeps the decoders in the worker).
+import type { VisualSequence } from "./visuals";
 
 /**
  * The 3D parts of the unit screens' stages (content/prefab-part.ts): what stands under a view's model marker (the
@@ -120,3 +121,22 @@ export const materialPropertyHash = (name: string): number => crc32(name) & 0x0f
 
 /** The effect-object key of a node of view `bundle` that a view field names (`refId`: its "#<file>:<path id>" id). */
 export const viewNodeEffectKey = (bundle: string, refId: string): string => `${bundle}:${refId.slice(refId.lastIndexOf(":") + 1)}`;
+
+/**
+ * The visual sequence action fields that take a unit prefab itself, as the action reads it (never made into an effect
+ * object for the play): a unit's new form, as its unit asset id (content/visuals.ts).
+ */
+export const PREFAB_FIELDS: Readonly<Record<string, readonly string[]>> = { PolymorphAction: ["_polymorphUnitPrefab"] };
+
+/** The unit prefabs (unit asset ids) a sequence turns units into. */
+export function sequenceForms(seq: VisualSequence): string[] {
+  const out: string[] = [];
+  for (const a of seq.actions) {
+    for (const k of PREFAB_FIELDS[a.kind] ?? []) {
+      const f = a.fields[k];
+      const v = f && typeof f === "object" && "value" in f ? f.value : null;
+      if (typeof v === "string" && v && !out.includes(v)) out.push(v);
+    }
+  }
+  return out;
+}

@@ -4,11 +4,11 @@
 // instead (instant whatever its size), deleted when its browser closes; the profile itself is only read, except in a
 // warming run (ARCANE_E2E_WARM=1 with --workers=1), which opens it itself.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { chromium, test, type BrowserContext, type BrowserType, type Page } from "@playwright/test";
 import { CONTENT_STATUS } from "../../src/screens/connect-status.ts";
-import { contentSeen, contentStep, ensureContent, type ContentSeen } from "../support/content.ts";
+import { CONTENT_ZIP_ENV, contentSeen, contentStep, ensureContent, type ContentSeen } from "../support/content.ts";
 import { passTitleWhenShown } from "../support/title.ts";
 import { withGpu } from "../support/gpu.ts";
 
@@ -53,10 +53,37 @@ export async function launchProfile(
     return lastLook(titled(context));
   }
   const clone = `${base}-run-${process.pid}-${clones++}`;
+  removeOrphanClones(base);
   cloneProfile(base, clone);
   const context = await browser.launchPersistentContext(clone, options);
   context.on("close", () => rmSync(clone, { recursive: true, force: true }));
   return lastLook(titled(context));
+}
+
+/**
+ * Removes the clones of `base` left by test processes that are gone (a run stopped or timed out before its browser
+ * closed): a clone is a full copy where the file system cannot share blocks (ext4: over 10 GB each), so leftovers
+ * fill the disk run after run.
+ */
+function removeOrphanClones(base: string): void {
+  const dir = dirname(base);
+  for (const name of readdirSync(dir)) {
+    // the test clones (<base>-run-<pid>-<n>) and prepareProfile's check clones (<base>-check-<pid>)
+    const kind = [`${basename(base)}-run-`, `${basename(base)}-check-`].find((p) => name.startsWith(p));
+    if (!kind) continue;
+    const pid = Number(name.slice(kind.length).split("-")[0]);
+    if (Number.isInteger(pid) && pid > 0 && !alive(pid)) rmSync(join(dir, name), { recursive: true, force: true });
+  }
+}
+
+/** whether process `pid` is running (signal 0 checks without sending one; EPERM: running as another user) */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
 }
 
 /** every page of the context, open now or later, passes the title whenever it shows, as a player does */
@@ -96,9 +123,10 @@ export async function prepareProfile(server: string, profile: string = E2E_PROFI
   const base = resolve(profile);
   const apk = process.env.ARCANE_E2E_APP_PACKAGE;
   // a set whose languages are not all the server's (they show in English) is imported again when there is a zip
-  const ready = (s: ProfileState) => contentStep(s.content, { origin: new URL(server).origin, profile }).kind === "ready" && s.content.status === CONTENT_STATUS.imported && (s.appPackage || !apk);
+  const ready = (s: ProfileState) => contentStep(s.content, { origin: new URL(server).origin, profile }, process.env[CONTENT_ZIP_ENV]).kind === "ready" && s.content.status === CONTENT_STATUS.imported && (s.appPackage || !apk);
   if (existsSync(base)) {
-    const clone = `${base}-check-${process.pid}`;
+    removeOrphanClones(base);
+  const clone = `${base}-check-${process.pid}`;
     cloneProfile(base, clone);
     try {
       if (ready(await onConnect(clone, server, profileState))) return;

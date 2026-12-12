@@ -13,6 +13,7 @@ import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
 import { LOADS, tapStill } from "../support/still-tap";
+import { pressConnect } from "../support/connect";
 
 // Settings > EMAIL, as a player signs up: the settings' button says EMAIL; the popup takes an address and, once the
 // opt-in is on, SUBMIT asks the server for a PIN (the server without a mail service puts it in the inbox; the test reads
@@ -66,7 +67,7 @@ test("a player signs up with an email and a PIN: wrong PIN refused, the gift in 
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // the PIN mails the server put in the inbox, read as the same account over the protocol

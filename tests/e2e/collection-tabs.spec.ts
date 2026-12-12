@@ -15,13 +15,14 @@ import { skipTutorialFirst } from "./new-account";
 import { admin } from "./admin";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The collection's other tabs end to end, as a player meets them: the server's admin API (audited) gives a new account
 // one spell's shards (enough to unlock it), gold, an emote and a talisman. The player opens the collection, the SPELLS
 // tab (the spell that can be unlocked has no lock and its red dot), opens that spell and UNLOCKs it (the server holds
 // the spell); back on the tab its card shows level 1. The EMOTES tab lists the emote under an empty deck; selecting it
 // offers EQUIP, which asks for a deck slot, and the first slot takes it (the server holds the deck). The TALISMANS tab
-// shows the talisman pages, the given talisman and the avatar's unlocked; the given one's details offer it as the profile icon, which the server takes. Steps are screenshotted to ARCANE_E2E_SHOTS.
+// shows the talisman pages, unlocked exactly the talismans the server holds; the given one's details offer it as the profile icon, which the server takes. Steps are screenshotted to ARCANE_E2E_SHOTS.
 //
 // Opt-in: ARCANE_E2E_SERVER is the client's /play/ address on a running arcane-server with its admin API on
 // (ARCANE_ADMIN_ENABLED, with ARCANE_ADMIN_PASSWORD given here as ARCANE_E2E_ADMIN_PASSWORD, or password-less on a
@@ -92,7 +93,7 @@ test("spells unlocked from their tab, an emote equipped into the deck, the talis
       await give(EMOTE, 1);
       await give(PIN, 1);
       await skipTutorialFirst(page);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
 
       // the collection opens on CHARACTERS, the tabs beside it
@@ -158,31 +159,30 @@ test("spells unlocked from their tab, an emote equipped into the deck, the talis
       await expect.poll(async () => (await roster(page))?.emotes).toMatchObject({ deck: 1, emotes: 0, help: false });
       await snap(page, "emote_equipped");
 
-      // TALISMANS: the pages, the owned talismans unlocked: the one given here and the avatar's (every account's avatar is
-      // a talisman it owns: a new account's is the server's starting one)
+      // TALISMANS: the pages, unlocked exactly the talismans the server holds: the one given here, the avatar's (every
+      // account's avatar is a talisman it owns) and whatever else a new account starts with
       await tap(page, 0, TAB_BUTTONS[InventoryTab.Pins]);
       await expect.poll(async () => (await roster(page))?.pins?.pins.length ?? 0).toBeGreaterThan(0);
       const pins = (await roster(page))!.pins!;
-      const avatar = Number((await player()).avatarId);
+      const held = await player();
+      const avatar = Number(held.avatarId);
       expect(avatar).not.toBe(PIN);
-      expect(count(await player(), avatar)).toBe(1);
       const unlocked = pins.pins.flatMap((p, i) => (p.locked ? [] : [i]));
-      expect(unlocked).toHaveLength(2);
+      expect(unlocked.map((i) => pins.pins[i]!.id)).toEqual(pins.pins.filter((p) => count(held, p.id) > 0).map((p) => p.id));
+      expect(unlocked.map((i) => pins.pins[i]!.id)).toEqual(expect.arrayContaining([PIN, avatar]));
       await snap(page, "talismans");
 
-      // the avatar's talisman offers no USE AS PROFILE ICON; the given one does
-      const offers: boolean[] = [];
+      // every owned talisman but the avatar's offers USE AS PROFILE ICON
       for (const at of unlocked) {
         await tap(page, 1, `${PINS.content}/#${at}`);
         await expect.poll(async () => (await roster(page))?.pinDetails ?? null).not.toBe(null);
-        offers.push((await roster(page))!.pinDetails!.avatarButton);
+        expect((await roster(page))!.pinDetails!.avatarButton, `talisman ${pins.pins[at]!.id}`).toBe(pins.pins[at]!.id !== avatar);
         await tap(page, 4, PIN_DETAILS.close);
         await expect.poll(async () => (await roster(page))?.pinDetails ?? null).toBe(null);
       }
-      expect(offers.filter(Boolean)).toHaveLength(1);
 
       // the given talisman's details: USE AS PROFILE ICON makes it the player's avatar (the server holds it), then hides
-      await tap(page, 1, `${PINS.content}/#${unlocked[offers.indexOf(true)]}`);
+      await tap(page, 1, `${PINS.content}/#${pins.pins.findIndex((p) => p.id === PIN)}`);
       await expect.poll(async () => (await roster(page))?.pinDetails).toMatchObject({ image: true, obscured: false, avatarButton: true, achievement: false });
       expect((await roster(page))!.pinDetails!.name).not.toBe("");
       await snap(page, "talisman_details");

@@ -26,6 +26,7 @@ import { skipTutorialFirst } from "./new-account";
 import { admin } from "./admin";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // A club leader manages the club conquest's defenses in the planning phase, as a player does: SET DEFENSES lists the
 // player's defenses (a row per defense the war allows, empty ones with EDIT); EDIT on an empty row opens the squad
@@ -109,9 +110,9 @@ test("a club leader makes, removes, sets and takes off defenses in the planning 
     const mine = async () => (await conn.call("club_war_club_defenses", create(ClubWarClubDefensesRequestSchema, {}), ClubWarClubDefensesResponseSchema)).defenses.filter((d) => d.profile?.id === me.id && !d.dead);
     expect(war.registeredPlayerIds).toContain(me.id);
     expect(await mine()).toEqual([]);
-    await page.reload();
+    await reloadToForm(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 0, HOME_CLUB_WAR.tile);
     await ready(page, "club-war");

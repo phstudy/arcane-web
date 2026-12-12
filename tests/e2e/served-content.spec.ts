@@ -49,6 +49,12 @@ test("a browser without a content set plays the set the desktop program's server
     expect(new URL(page.url()).searchParams.has("connect")).toBe(false); // once: back on the connect screen, the player connects
     expect(served).toContain("/web/content");
     expect(served.some((p) => p.startsWith("/web/content/assets/"))).toBe(true); // the bundles come from the server
+    // a refresh goes back into the game: the tab was playing on this server, nothing to import, no Connect to press
+    await page.reload();
+    const form = page.locator('.screen.connect[data-connect="form"]');
+    await expect(home.or(failed).or(form)).toBeVisible({ timeout: 300_000 });
+    if (await failed.count()) throw new Error(await failed.innerText());
+    expect(await form.count(), "the refresh stopped on the connect screen's form").toBe(0);
     await context.close();
   } finally {
     child.kill("SIGTERM");

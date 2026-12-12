@@ -82,11 +82,18 @@ import { storeScreen } from "./store";
 import { fetchMissingImages } from "./view-parts";
 import { exposeForTests, sceneImages, ViewCanvas, type Scene } from "./view-canvas";
 import { serverNow } from "../net/server-clock";
+import { VerticalScroll } from "../ui/scroll";
 
 declare global {
   interface Window {
     /** what the daily login popup shows, on pages opened with ?e2e (read by the end-to-end test) */
-    __arcaneDailyLogin?: ReturnType<typeof loginTexts> & { tab: number; alert: string | null; grid?: ReturnType<typeof gridTexts> };
+    __arcaneDailyLogin?: Omit<ReturnType<typeof loginTexts>, "tabs"> & {
+      /** each tab as shown, with what it is: the daily login, a purchased calendar or a streak calendar (its id) */
+      tabs: (ReturnType<typeof tabTexts>[number] & { kind: LoginTab["kind"]; id: number })[];
+      tab: number;
+      alert: string | null;
+      grid?: ReturnType<typeof gridTexts>;
+    };
   }
 }
 
@@ -217,10 +224,14 @@ export function dailyLoginScreen(nav: Nav, options: DailyLoginOptions = {}): Scr
     const s = view.scene;
     if (!s || !exposeForTests()) return;
     const t = tabs[tab];
+    const shown = tabTexts(s.trees[0]).map((x, i) => {
+      const of = tabs[i]!;
+      return { ...x, kind: of.kind, id: of.kind === "login" ? 0 : Number(of.kind === "streak" ? of.streak.definitionId : of.entry.rewardId) };
+    });
     if (t?.kind === "reward") {
       const grid = t.layout === "path" ? pathTexts(s.trees[1]) : gridTexts(s.trees[1]);
-      window.__arcaneDailyLogin = { tabs: tabTexts(s.trees[0]), title: grid.title, days: [], detail: { count: "", name: "" }, buttons: grid.buttons, grid, tab, alert: alerts.text };
-    } else window.__arcaneDailyLogin = { ...loginTexts(s.trees[0], s.trees[1], t?.kind === "streak" ? "streak" : "login"), tab, alert: alerts.text };
+      window.__arcaneDailyLogin = { tabs: shown, title: grid.title, days: [], detail: { count: "", name: "" }, buttons: grid.buttons, grid, tab, alert: alerts.text };
+    } else window.__arcaneDailyLogin = { ...loginTexts(s.trees[0], s.trees[1], t?.kind === "streak" ? "streak" : "login"), tabs: shown, tab, alert: alerts.text };
   };
   /** binds the tabs and the selected calendar (the page's view loaded on its first show), then draws */
   const rebind = async (s: DailyLoginScene) => {
@@ -300,6 +311,9 @@ export function dailyLoginScreen(nav: Nav, options: DailyLoginOptions = {}): Scr
     }).catch(failed);
   });
 
+  /** the tab column scrolls (more calendars than it shows): dragged from on it, or by the wheel */
+  let column: VerticalScroll | undefined;
+  let dragging = false;
   // the purchased calendar's countdown ticks; at its end the calendar is bound again (the next reward opens)
   const ticker = window.setInterval(() => {
     const s = view.scene;
@@ -323,10 +337,21 @@ export function dailyLoginScreen(nav: Nav, options: DailyLoginOptions = {}): Scr
       const all = loginTabs(s.player, s.gd, now());
       if (options.tab === "streak") tab = Math.max(0, all.findIndex((t) => t.kind === "streak"));
       if (options.reward !== undefined) tab = Math.max(0, all.findIndex((t) => t.kind === "reward" && t.entry.rewardId === options.reward));
+      column = new VerticalScroll(s.trees[0].root.find(TABS.viewport), s.trees[0].root.find(TABS.content));
       return rebind(s).catch(failed);
     },
   );
+  const scrollColumn = (pixels: number) => {
+    if (column?.byPixels(pixels)) view.invalidate();
+  };
+  view.afterDraw = (laid) => column?.measure(laid[0]!);
   view.onPointer({
+    press(x, y) {
+      const s = view.scene;
+      dragging = !!s && view.hitsIn(0, x, y).includes(s.trees[0].root.find(TABS.viewport));
+    },
+    drag: (dy) => dragging && scrollColumn(-dy),
+    wheel: (dy) => scrollColumn(dy),
     tap(x, y) {
       const s = view.scene;
       if (!s) return;

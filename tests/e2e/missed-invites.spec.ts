@@ -23,6 +23,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // A friend's challenge the player missed, as the player sees it: friend B challenges the page's player (A) and
 // withdraws the challenge before A answers. A opens BATTLE, FRIENDLY BRAWLS and the friendly brawl list: B's row
@@ -99,7 +100,7 @@ test("a friend's withdrawn challenge badges the friend's brawl row until the lis
 
     await page.goto(url.href);
     await skipTutorialFirst(page); // the guide steps the new level opened
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 0, HOME_BATTLE);
     await ready(page, "battle-select");

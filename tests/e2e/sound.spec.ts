@@ -8,6 +8,7 @@ import { Connection } from "../../src/net/connection";
 import { anonIdKey } from "../../src/screens/connect";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { gotoForm, pressConnect } from "../support/connect";
 
 // Sound end to end, as a player hears it: nothing plays before the first gesture (the browser's autoplay rule); the
 // press on Connect starts the audio context, the home screen's view starts its music and the output carries signal;
@@ -44,7 +45,7 @@ test("the first gesture starts the sound; home plays its music; a button's tap p
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)), { timeout: 60_000 }).not.toBeNull();
     const conn = new Connection(url.origin);
     await conn.login((await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!);
@@ -53,11 +54,11 @@ test("the first gesture starts the sound; home plays its music; a button's tap p
     } finally {
       conn.close();
     }
-    await page.goto(url.href);
+    await gotoForm(page, url.href);
     await ensureContent(page);
     expect(await page.evaluate(() => window.__arcaneSound?.running() ?? false)).toBe(false);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await expect(page.locator(".screen.home[data-ready=\"true\"]")).toBeVisible({ timeout: 120_000 });
     expect(await page.evaluate(() => window.__arcaneSound?.running() ?? false)).toBe(true);
     // the home view's trigger starts the menu music, and the output is not silent

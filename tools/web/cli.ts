@@ -29,7 +29,7 @@
 //                                         ARCANE_E2E_APP_PACKAGE (the app's .apk) is imported first when the profile lacks it
 //   npm run web -- state [--all]          the screens shown (class, feature, ready), the top view's labels as JSON; in a
 //                                         battle also its phase, units (where to tap them), their effects' icon types,
-//                                         target, HUD and result
+//                                         target, HUD, the effect visuals it played / had not loaded, and result
 //   npm run web -- wait "<expression>" [--timeout 120] [--shot out.png]   polls a page expression (every 0.1 s)
 //                                         until it is truthy (--shot: then a screenshot at once)
 //   npm run web -- shot out.png           a screenshot of the page
@@ -60,6 +60,8 @@ import { renderedDoc, writeDoc, DOC } from "./features-doc";
 import { applyScenario, scenarios } from "./scenario";
 import { removeSessions, staleSessions } from "./sessions";
 import { anonIdKey } from "../../src/screens/connect";
+import { gotoForm, pressConnect, reloadToForm } from "../../tests/support/connect";
+import { GPU_ARGS } from "../../tests/support/gpu";
 
 const REPO = resolve(import.meta.dirname, "..", "..");
 /** not under test-results/: a Playwright run empties that folder when it starts. WEB_CLI_SESSION=<name> keeps a
@@ -154,6 +156,10 @@ async function startBrowser(profile: string, size: string, headed: boolean): Pro
       `--window-size=${w},${h}`,
       "--no-first-run",
       "--no-default-browser-check",
+      // as Playwright launches its Chromium (chromiumSandbox off): Linux distributions that restrict unprivileged user
+      // namespaces (Ubuntu 23.10+, AppArmor) leave the sandbox no way to start, and the browser exits at once
+      "--no-sandbox",
+      ...GPU_ARGS, // the machine's GPU, as every test browser (tests/support/gpu.ts)
       // a headless window is clipped to the screen it reports (this machine's display unless told): a screen as large
       // as any page size asked for
       ...(headed ? [] : ["--headless=new", `--screen-info={0,0 ${Math.max(Number(w), 3840)}x${Math.max(Number(h), 2160)}}`]),
@@ -203,7 +209,7 @@ async function openLink(page: Page, url: string, link: string, screen: string): 
   u.searchParams.set("link", `app://deeplink/${link}`);
   await page.goto(u.href);
   await ensureContent(page);
-  await page.getByRole("button", { name: "Connect" }).click();
+  await pressConnect(page);
   await ready(page, screen);
   await passTitle(page); // with the app package the title stands over it
 }
@@ -285,12 +291,12 @@ async function state(page: Page, all: boolean) {
     screens: screens.map((s) => ({ ...s, feature: featureOfScreen(s.class)?.name ?? null })),
     views: shown?.trees ?? [],
     labels: (shown?.labels ?? []).filter((l) => all || l.onScreen).map((l) => ({ tree: l.tree, path: l.path, text: plain(l.text), x: Math.round(l.x), y: Math.round(l.y) })),
-    // in a battle: its phase, the units (where to tap them), the target, the HUD's texts, the result
+    // in a battle: its phase, the units (where to tap them), the target, the HUD's texts, the effect visuals named, the result
     ...(await page.evaluate(() => {
       const b = window.__arcaneBattle;
       if (!b) return {};
-      const { phase, target, auto, speed, living, hudShown, alert, notice, result, hud, taps, unitPopup, effects } = b;
-      return { battle: { phase, target, auto, speed, living, hudShown, alert, notice, result, hud, unitPopup: unitPopup ?? null, units: taps.units, effects, cards: taps.cards } };
+      const { phase, target, auto, speed, living, hudShown, alert, notice, result, hud, taps, unitPopup, effects, visuals } = b;
+      return { battle: { phase, target, auto, speed, living, hudShown, alert, notice, result, hud, unitPopup: unitPopup ?? null, units: taps.units, effects, cards: taps.cards, visuals } };
     })),
   };
 }
@@ -332,9 +338,9 @@ async function goHome(page: Page, url: string): Promise<void> {
   }
   const u = new URL(url);
   u.searchParams.set("e2e", "");
-  await page.goto(u.href);
+  await gotoForm(page, u.href);
   await ensureContent(page);
-  await page.getByRole("button", { name: "Connect" }).click();
+  await pressConnect(page);
   await ready(page, "home");
   await passTitle(page);
 }
@@ -390,7 +396,7 @@ async function start(opt: Map<string, string | true>): Promise<void> {
       if (!opt.has("guides")) await skipTutorialFirst(page);
     }
   }
-  await page.getByRole("button", { name: "Connect" }).click();
+  await pressConnect(page);
   await ready(page, opt.has("tutorial") ? "tutorial" : "home");
   await passTitle(page); // with the app package the title stands over the first screen
   console.log(JSON.stringify({ url: s.url, cdp: s.cdp, top: (await screensOf(page)).at(-1) ?? null }));
@@ -452,9 +458,9 @@ export async function main(argv: string[]): Promise<number> {
         console.log(JSON.stringify(await applyScenario(origin, anonId, spec)));
         // the client reads the account again: connect anew (past any guide step the scenario's level unlocked, unless
         // --guides keeps them)
-        await page.reload();
+        await reloadToForm(page);
         await skipTutorialFirst(page, { keepGuide: opt.has("guides") });
-        await page.getByRole("button", { name: "Connect" }).click();
+        await pressConnect(page);
         await ready(page, "home");
         await passTitle(page);
         break;
@@ -501,7 +507,7 @@ export async function main(argv: string[]): Promise<number> {
         u.searchParams.set("e2e", "");
         const link = str(opt.get("link"));
         if (link) u.searchParams.set("link", `app://deeplink/${link}`);
-        await page.goto(u.href);
+        await gotoForm(page, u.href);
         await ensureContent(page);
         // the title comes from the app package: imported into the session's profile once (ARCANE_E2E_APP_PACKAGE)
         const apk = process.env.ARCANE_E2E_APP_PACKAGE;
@@ -513,7 +519,7 @@ export async function main(argv: string[]): Promise<number> {
           await cdp.send("DOM.setFileInputFiles", { nodeId, files: [resolve(apk)] });
           await page.waitForFunction(() => /^App package imported/.test(document.querySelector(".player-status")?.textContent ?? ""), null, { timeout: 30 * 60_000 });
         }
-        await page.getByRole("button", { name: "Connect" }).click();
+        await pressConnect(page);
         await titleStanding(page);
         console.log(JSON.stringify((await state(page, false)).top));
         break;

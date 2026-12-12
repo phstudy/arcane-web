@@ -19,6 +19,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The daily events' AUTO WIN ALL and their status refresh, as a VIP player meets them. The account (a new one) is given,
 // through the server's admin import, three stars on the first tier of a daily event that allows instant battles and
@@ -103,7 +104,7 @@ test("the daily events' AUTO WIN ALL wins every battle left; a reset battle limi
     expect(left).toBeGreaterThan(0n);
     c2.close();
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // --- the daily events' list: AUTO WIN ALL, pressable

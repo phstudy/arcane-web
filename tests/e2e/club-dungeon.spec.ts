@@ -27,6 +27,7 @@ import { launchProfile } from "./profile";
 import { tapContinue } from "./battle-continue";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // The club dungeon end to end, as a club member plays it: a new account creates a club over the protocol and the
 // server's admin API raises it to level 30 (the dungeon opens at 10) with six 3-star level-35 units. Club adventures
@@ -82,7 +83,7 @@ test("a club member opens the club dungeon from club adventures, sees its map, f
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -97,9 +98,9 @@ test("a club member opens the club dungeon from club adventures, sees its map, f
       const playable = ((await api.get("units")) as { units: { id: number }[] }).units.map((u) => u.id);
       await api.post(`players/${me.id}/units`, { units: playable.slice(0, 6), rarity: 3, level: 35, gear_tier: 3 });
       const raids = (await conn.call("home_get_raid_statuses", create(HomeRaidStatusesRequestSchema, {}), HomeRaidStatusesResponseSchema)).raidDefinitions.length;
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
 
       // club adventures: the raids, the expedition, then the club dungeon's card with today's attempts

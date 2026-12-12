@@ -13,6 +13,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The passholder upsell, as a player meets it near a season's end: a new account at the passholder's level, its
 // season XP far past the upsell's tier, without a pass. Its PASSHOLDER tab tells the season's end; with the page's
@@ -71,7 +72,7 @@ test("the passholder upsell near the season's end: its rewards, how it works, th
     await api.post(`players/${publicId}/items`, { item_id: Number(xpItem), delta: 1_000_000 });
     await skipTutorialFirst(page); // the guide steps the level brought (home shows no popup while one shows)
 
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 0, HOME_QUESTS.tile);
     await ready(page, "quests");
@@ -101,7 +102,7 @@ test("the passholder upsell near the season's end: its rewards, how it works, th
     // home again within the frequency: no upsell
     await page.goto(url.href);
     await page.clock.setFixedTime((end - 86400 + 60) * 1000);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await expect.poll(() => page.evaluate(() => window.__arcaneHomePopup)).toBe("none");
     await expect(page.locator(".screen.passport-upsell")).toHaveCount(0);

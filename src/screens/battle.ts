@@ -37,14 +37,17 @@ import { EndCancelled, endBattle, victoryStars } from "../battle/result";
 import { BattleCinematics, cinematicRef } from "../three/battle-cinematic";
 import { AbilityCameras } from "../three/battle-ability-camera";
 import { cinematicViewed, setCinematicViewed } from "../battle/cinematic-views";
-import { BOSS_SLOT, FocusType, focusUnit } from "../battle/cinematic-focus";
+import { CinematicCues } from "../battle/cinematic-cues";
+import { FocusType, battleFocus } from "../battle/cinematic-focus";
 import { BattleSocket, type BattleSocketStatus, type ControlMessage, type PlayerMessage } from "../battle/socket";
 import { catchUp, createBattleState, reduceAll, takeEvents, type BattleEvent, type BattleState, type BattleUnit as BattleUnitState, type Card } from "../battle/state";
 import type { ArenaData } from "../content/arena";
 import type { Gamedata } from "../content/gamedata";
-import { battlePrefab, unitBundleOf } from "../content/plain";
+import { battlePrefab } from "../content/plain";
 import type { UnitData } from "../content/unit";
 import type { VisualSequence } from "../content/visuals";
+import { gatherVisuals } from "../battle/unit-forms";
+import { battleEffectAssets, battleUnits, effectAssetsById } from "../battle/effect-visuals";
 import {
   BattleLib_Bootstrap_RemoteControl as RC,
   BattleLib_BootstrapSchema,
@@ -160,6 +163,8 @@ export interface BattleExposed {
   guide?: BattleGuideExposed | null;
   result?: Record<string, unknown> & { won: boolean };
   units: number;
+  /** the effect visuals the battle named so far (asset ids, the last 100 each): those it played, and those it had not loaded (played nothing) */
+  visuals: { played: string[]; unloaded: string[] };
   /** unit models standing in the 3D scene */
   models: number;
   /** where to tap (CSS pixels of the screen element) */
@@ -288,6 +293,8 @@ export interface BattleVisuals {
   death: string;
   /** the effect objects the sequences spawn, by key (one that did not convert is left out: its actions show nothing) */
   objects?: Map<string, ArenaData>;
+  /** the unit prefabs the sequences turn units into (battle/unit-forms.ts) */
+  forms?: string[];
 }
 
 export interface BattleOptions {
@@ -314,15 +321,10 @@ interface BattleViewScene extends Scene {
 
 const bundleOf = (assetId: string) => assetId.split("/")[0]!;
 
-/** every unit the battle may spawn: the squads' and the ones abilities summon, by definition id */
+/** every unit the battle may spawn (battleUnits: the squads', the ones abilities and spells add), by definition id */
 function bootstrapUnits(b: BattleLib_Bootstrap): Map<bigint, BattleLib_Bootstrap_Unit> {
   const out = new Map<bigint, BattleLib_Bootstrap_Unit>();
-  for (const p of b.players)
-    for (const sq of p.squads)
-      for (const u of sq.units) {
-        if (!out.has(u.definitionId)) out.set(u.definitionId, u);
-        for (const a of u.abilities) if (a.addUnit && !out.has(a.addUnit.definitionId)) out.set(a.addUnit.definitionId, a.addUnit);
-      }
+  for (const u of battleUnits(b)) if (!out.has(u.definitionId)) out.set(u.definitionId, u);
   return out;
 }
 
@@ -447,8 +449,7 @@ export async function loadBattle(session: Session, bootstrap: BattleLib_Bootstra
   const models = new Map<string, UnitData | null>();
   // every model a unit may show: its own and the alternative prefabs a spawn may name
   const modelIds = new Set<string>();
-  const spawnable = bootstrap.players.flatMap((p) => p.squads.flatMap((sq) => sq.units.flatMap((u) => [u, ...u.abilities.flatMap((a) => (a.addUnit ? [a.addUnit] : []))])));
-  for (const u of spawnable) for (const alt of [0, ...u.altPrefabs.map((a) => a.id)]) modelIds.add(battlePrefab(u, alt));
+  for (const u of battleUnits(bootstrap)) for (const alt of [0, ...u.altPrefabs.map((a) => a.id)]) modelIds.add(battlePrefab(u, alt));
   for (const id of modelIds) {
     try {
       models.set(id, await assets.unit(id));
@@ -459,7 +460,17 @@ export async function loadBattle(session: Session, bootstrap: BattleLib_Bootstra
   }
   let visuals: BattleVisuals | undefined;
   try {
-    visuals = await loadVisuals(session, new Set([...models.keys()].map(unitBundleOf)));
+    visuals = await loadVisuals(session, bootstrap);
+    // the forms the visuals turn units into: their models
+    for (const id of visuals.forms ?? []) {
+      if (models.has(id)) continue;
+      try {
+        models.set(id, await assets.unit(id));
+      } catch (e) {
+        console.warn(`unit form ${id}:`, e);
+        models.set(id, null);
+      }
+    }
   } catch (e) {
     console.warn("battle visuals:", e);
   }
@@ -503,25 +514,25 @@ async function worldParts(assets: Session["assets"]): Promise<WorldParts> {
   return Object.fromEntries(entries) as WorldParts;
 }
 
-/** shared effect bundles every battle uses */
-const SHARED_EFFECTS = /^unit_shared/;
-
-/** The sequences of every effect of the battle's unit bundles and the shared effect bundles, and the death sequence. */
-async function loadVisuals(session: Session, unitBundles: Set<string>): Promise<BattleVisuals> {
+/**
+ * The sequences of the effects the battle loads (battleEffectAssets: by id, from the bootstrap and the common effects)
+ * and the death sequence; with the unit prefabs they turn units into, and the effects of those forms' bundles.
+ */
+async function loadVisuals(session: Session, bootstrap: BattleLib_Bootstrap): Promise<BattleVisuals> {
   const gd = await session.gamedata("abilityEffect", "constants");
-  const assets = new Map<string, string>();
-  const wanted = new Set<string>();
-  for (const row of gd.table("abilityEffect")) {
-    const asset = typeof row.assetId === "string" ? row.assetId : "";
-    if (!asset || row.id === undefined) continue;
-    assets.set(String(row.id), asset);
+  const assets = effectAssetsById(gd.table("abilityEffect"));
+  const byBundle = new Map<string, string[]>();
+  for (const asset of assets.values()) {
     const b = bundleOf(asset);
-    if (unitBundles.has(b) || SHARED_EFFECTS.test(b)) wanted.add(asset);
+    byBundle.set(b, [...(byBundle.get(b) ?? []), asset]);
   }
-  const unitVisuals = (gd.single("constants").unitVisuals ?? {}) as { death?: string };
+  const constants = gd.single("constants");
+  const unitVisuals = (constants.unitVisuals ?? {}) as { death?: string };
   const death = unitVisuals.death ?? "";
-  if (death) wanted.add(death);
-  const got = await session.assets.call("visuals", [[...wanted]]);
+  const start = battleEffectAssets(bootstrap, (constants.commonAbilityEffects ?? []) as (number | bigint)[], assets);
+  if (death) start.push(death);
+  const bundles = new Set(start.map(bundleOf));
+  const { sequences: got, forms } = await gatherVisuals(start, (b) => byBundle.get(b) ?? [], (wanted) => session.assets.call("visuals", [wanted]), bundles);
   const keys = [...new Set(Object.values(got).flatMap((v) => v?.objects ?? []))];
   const objects = new Map<string, ArenaData>();
   await Promise.all(
@@ -533,7 +544,7 @@ async function loadVisuals(session: Session, unitBundles: Set<string>): Promise<
       }
     }),
   );
-  return { assets, sequences: new Map(Object.entries(got)), death, objects };
+  return { assets, sequences: new Map(Object.entries(got)), death, objects, forms };
 }
 
 /**
@@ -855,11 +866,15 @@ export function battleScreen(nav: Nav, start: BattleStart, options: BattleOption
     view.notice(text);
   };
 
-  const modelFor = (definitionId: bigint, bootstrapId: number, altPrefabId: number) => {
+  /** a battle unit's unit prefab */
+  const prefabFor = (definitionId: bigint, bootstrapId: number, altPrefabId: number) => {
     const u = byUnique.get(bootstrapId) ?? byDefinition.get(definitionId);
-    const id = u ? battlePrefab(u, altPrefabId) : "";
+    return u ? battlePrefab(u, altPrefabId) : "";
+  };
+  /** the model of a unit prefab the battle loaded (a placeholder naming `what` when it has none) */
+  const modelOf = (id: string, what: string) => {
     const data = view.scene?.load.units.get(id);
-    return data ? buildUnit(data, env) : placeholderUnit(`${id || `unit ${definitionId}`}: no model`);
+    return data ? buildUnit(data, env) : placeholderUnit(`${id || what}: no model`);
   };
   let env = new UnityEnv();
 
@@ -970,14 +985,20 @@ export function battleScreen(nav: Nav, start: BattleStart, options: BattleOption
     const p = spawnPoint(bootstrap, state.encounter.current, u.team, u.spawnIndex);
     return p ? new THREE.Vector3(...scenePosition(p.x, p.y, 0, reversed)) : null;
   };
+  const visualsNamed: BattleExposed["visuals"] = { played: [], unloaded: [] };
   const sequenceOf = (visualId: bigint): VisualSequence | null => {
     const v = view.scene?.load.visuals;
-    const asset = v?.assets.get(String(visualId));
-    return (asset && v?.sequences.get(asset)) || null;
+    const asset = v?.assets.get(String(visualId)) ?? String(visualId);
+    const seq = v?.sequences.get(asset) || null;
+    const list = seq ? visualsNamed.played : visualsNamed.unloaded;
+    list.push(asset);
+    if (list.length > 100) list.shift();
+    return seq;
   };
 
   const addUnit = (u: BattleUnitState) => {
-    scene3d?.addUnit(u.id, u.team, modelFor(u.definitionId, u.bootstrapId, u.altPrefabId), at(u.x, u.y), spawnOf(u), bootstrapOf(u)?.unitType ?? 0);
+    const prefab = prefabFor(u.definitionId, u.bootstrapId, u.altPrefabId);
+    scene3d?.addUnit(u.id, u.team, modelOf(prefab, `unit ${u.definitionId}`), at(u.x, u.y), spawnOf(u), bootstrapOf(u)?.unitType ?? 0, prefab);
   };
 
   const spawnAll = () => {
@@ -1129,6 +1150,7 @@ export function battleScreen(nav: Nav, start: BattleStart, options: BattleOption
   const apply = (results: BattleLib_UpdateResult[], isCatchUp: boolean) => {
     const aliveBefore = guide ? [...state.units.values()].filter((u) => u.alive).map((u) => u.id) : [];
     state = isCatchUp ? catchUp(state, results) : reduceAll(state, results);
+    cinematicCues.passed(results, isCatchUp);
     const [events, rest] = takeEvents(state);
     state = rest;
     for (const e of events) play(e);
@@ -1162,18 +1184,10 @@ export function battleScreen(nav: Nav, start: BattleStart, options: BattleOption
   };
 
   /** a boss cinematic's focus unit (its fields: focus type, definition id priority list): the battle unit */
-  const cinematicFocus = (f: Record<string, unknown>) => {
-    const candidates = [...state.units.values()].map((u) => ({
-      id: u.id,
-      team: u.team,
-      player: u.player,
-      definitionId: u.definitionId,
-      boss: bootstrapOf(u)?.unitSlotType === BOSS_SLOT,
-      primary: !!bootstrapOf(u)?.isPrimaryCinematicsUnit,
-    }));
-    const found = focusUnit(candidates, Number(f._focusType ?? 0), ((f._focusUnitDefIdPriorityList ?? []) as unknown[]).map(String), { team: state.team, player: playerId });
-    return found ? state.units.get(found.id)! : null;
-  };
+  const cinematicFocus = (f: Record<string, unknown>) =>
+    battleFocus(state.units.values(), bootstrapOf, Number(f._focusType ?? 0), ((f._focusUnitDefIdPriorityList ?? []) as unknown[]).map(String), { team: state.team, player: playerId });
+  /** the battle's cinematics start when the battle reaches the results asking for them */
+  const cinematicCues = new CinematicCues();
 
   /** the boss intro sequences of the unit models (by asset id), with the effect objects they spawn made ready */
   const bossIntros = new Map<string, Promise<VisualSequence | null>>();
@@ -1201,13 +1215,14 @@ export function battleScreen(nav: Nav, start: BattleStart, options: BattleOption
 
   /**
    * A cinematic's title and subtitle: an intro's its text keys localized; a boss cinematic's its focus unit's name and
-   * subtitle (see focusUnit; protecting a computer ally, that ally's name in the protect title).
+   * subtitle (the unit the cinematic is about, see battleFocus; protecting a computer ally, that ally's name in the
+   * protect title).
    */
-  const cinematicTitles = (script: string, f: Record<string, unknown>): [string, string] | null => {
+  const cinematicTitles = (script: string, f: Record<string, unknown>, focusId: number | null): [string, string] | null => {
     const loc = (k: unknown) => (typeof k === "string" && k ? session.loc.t(k) : "");
     if (script === "BattleIntroCinematic") return [loc(f._titleLocKey), loc(f._subtitleLocKey)];
-    if (script !== "BattleCinematic") return null;
-    const focus = cinematicFocus(f);
+    if (script !== "BattleCinematic" || focusId === null) return null;
+    const focus = state.units.get(focusId);
     const b = focus && bootstrapOf(focus);
     if (!b) return null;
     if (Number(f._focusType ?? 0) === FocusType.CpuAlly) return [session.loc.t("PROTECT_GAME_MODE_INTRO_TITLE").replace("{0}", loc(b.nameKey)), loc("PROTECT_GAME_MODE_INTRO_SUBTITLE")];
@@ -1554,6 +1569,7 @@ export function battleScreen(nav: Nav, start: BattleStart, options: BattleOption
       ...(guide ? { guide: guide.exposed(r) } : {}),
       ...(result ? { result: { ...result.view.texts(), won: result.won } } : {}),
       units: state.units.size,
+      visuals: visualsNamed,
       models: scene3d?.modelCount() ?? 0,
       taps,
       arena: arenaName,
@@ -1674,6 +1690,8 @@ export function battleScreen(nav: Nav, start: BattleStart, options: BattleOption
       try {
         scene3d = new BattleScene(world, arena, reversed, l.post ?? null);
         scene3d.warm([...l.units.values()].flatMap((d) => (d ? [buildUnit(d, env)] : [])));
+        // a form a visual turns a unit into: the loaded model only (no placeholder, the unit keeps its form)
+        scene3d.forms = (prefab) => (view.scene?.load.units.get(prefab) ? modelOf(prefab, prefab) : null);
         for (const [k, d] of l.visuals?.objects ?? []) scene3d.effects.add(k, d);
         for (const [k, d] of l.victories?.objects ?? []) scene3d.effects.add(k, d);
         victorySequences = l.victories?.sequences ?? new Map();
@@ -1796,7 +1814,7 @@ export function battleScreen(nav: Nav, start: BattleStart, options: BattleOption
       const play = (name: string | undefined, hold = false, more = false) => playRef(name ? cinematicRef(name) : null, hold, more);
       /** an encounter's entry or exit cinematic plays unless the battle shows them once and this one was seen */
       const canPlay = (e: number, name: string | undefined): name is string => !!encounterOf(e) && !!name && !(bootstrap.viewCinematicsOnce && cinematicViewed(battleDef, name));
-      socket.setCinematics?.({
+      socket.setCinematics?.(cinematicCues.gate({
         // an encounter's: its entry cinematic (the battle's intro override for the first), or with none the
         // environment's own intro (the first encounter's environment), then its boss cinematic
         encounter: async (e) => {
@@ -1813,7 +1831,7 @@ export function battleScreen(nav: Nav, start: BattleStart, options: BattleOption
           const name = e === encounters - 1 && bootstrap.exitCinematicOverride ? bootstrap.introCinematicOverride : encounterOf(e)?.exitCinematic;
           if (canPlay(e, name)) await play(name, true);
         },
-      });
+      }));
       socket.onResults((results, isCatchUp) => {
         battleTime?.received(results);
         playback.push(results, isCatchUp);
@@ -2012,6 +2030,7 @@ export function battleScreen(nav: Nav, start: BattleStart, options: BattleOption
     el: view.el,
     dispose() {
       disposed = true;
+      cinematicCues.release();
       if (account) for (const [key, value] of keptAfter(rules.defaults, rules.speedToggle, auto, speedIndex)) writePlayerPref(account, key, value);
       stopVsTicker?.();
       endCancel.cancelled = true; // an end still retrying stops; what already arrived was applied

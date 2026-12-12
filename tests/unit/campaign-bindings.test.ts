@@ -178,6 +178,8 @@ describe("campaign map", () => {
       [VIEW.title]: [label("HERO CAMPAIGN / HARD")],
       [VIEW.mapButtons]: [],
       [BONUS_INFO]: [],
+      [VIEW.store]: [],
+      [VIEW.roster]: [],
       [SUPPORT.root]: [],
       [`${SUPPORT.request}/Text`]: [label("*REQUEST REFRESH")],
       [SUPPORT.claim]: [],
@@ -226,6 +228,18 @@ describe("campaign map", () => {
     // no bonus loot running: no info button
     expect(campaign.root.find(BONUS_INFO).active).toBe(false);
     expect(world.root.find(WORLD.lockIndicator).active).toBe(false);
+  });
+
+  test("the store button shows only for a campaign with a store tab the store has now (most campaigns: none, as the game hides it)", () => {
+    const none = views();
+    applyCampaignBindings(none.campaign, none.world, data, loc, ICONS);
+    expect(none.campaign.root.find(VIEW.store).active).toBe(false);
+    const empty = views();
+    applyCampaignBindings(empty.campaign, empty.world, { ...data, storeTabs: [] }, loc, ICONS);
+    expect(empty.campaign.root.find(VIEW.store).active).toBe(false);
+    const some = views();
+    applyCampaignBindings(some.campaign, some.world, { ...data, storeTabs: [7n] }, loc, ICONS);
+    expect(some.campaign.root.find(VIEW.store).active).toBe(true);
   });
 
   test("the club support button asks for the campaign's energy (its request button, no claim, no timer); none for a campaign whose energy has no club support", () => {

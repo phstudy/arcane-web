@@ -14,6 +14,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // Sorcerer stones end to end, as a player meets them: the server's admin API gives a new account a unit at gear tier 4,
 // four of the first offense stone, the material and gold to craft the next one. From the unit's details the stone
@@ -74,7 +75,7 @@ test("equip, craft, swap and remove sorcerer stones: the screen shows what the s
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -96,9 +97,9 @@ test("equip, craft, swap and remove sorcerer stones: the screen shows what the s
       await give(STONE1, 0);
       await give(MATERIAL, 100);
       await give(GOLD, 400_000);
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page);
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
 
       await tap(page, 0, HOME_COLLECTION);

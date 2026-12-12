@@ -192,7 +192,12 @@ export function storeScreen(nav: Nav, options: StoreOptions = {}): Screen {
   let shown: ShownTab[] = [];
   let views: ItemView[] = [];
   let disposed = false;
+  /** the binds started (a newer one makes the older stop where they are) and the newest one's promise */
   let drawing = 0;
+  let latest: Promise<void> = Promise.resolve();
+  /** where an older bind stops: done once the newer one has drawn (the store is ready only when its page shows, even
+   * when a timer's rebind, each second while an item counts down, overtakes the first) */
+  const overtaken = (): Promise<void> | undefined => (disposed ? undefined : latest);
   /** a purchase is out: taps wait for it (the original's scrim) */
   let buying = false;
   /** the exchange asked for, its tab picked once the tabs are known */
@@ -268,7 +273,8 @@ export function storeScreen(nav: Nav, options: StoreOptions = {}): Screen {
   });
 
   /** Binds the tab column and the selected tab's items (locating the images they draw first), then draws. */
-  const rebind = async (scene: StoreScene, resetScroll: boolean) => {
+  const rebind = (scene: StoreScene, resetScroll: boolean): Promise<void> => (latest = bindAndDraw(scene, resetScroll));
+  const bindAndDraw = async (scene: StoreScene, resetScroll: boolean): Promise<void> => {
     const mine = ++drawing;
     const t = now();
     shown = shownTabs(scene.store, t, exchangeOpen(scene.player), options.only?.tabs);
@@ -343,7 +349,7 @@ export function storeScreen(nav: Nav, options: StoreOptions = {}): Screen {
       const cut = id.indexOf("/");
       scene.vfx.set(id, await session.assets.prefab(id.slice(0, cut), id.slice(cut + 1)).catch(() => null));
     }
-    if (disposed || mine !== drawing) return;
+    if (disposed || mine !== drawing) return overtaken();
     const [items, tabs] = scene.trees;
     applyHudBindings(scene.trees[2], scene.player, header);
     hudCount = header.shown.items.length;
@@ -362,7 +368,7 @@ export function storeScreen(nav: Nav, options: StoreOptions = {}): Screen {
       if (!bound && size !== undefined) nav.log(new Error("This kind of store page is not in this client yet."));
     }
     await fetchMissingImages(session.assets, scene, [items, tabs, scene.trees[2]]);
-    if (disposed || mine !== drawing) return;
+    if (disposed || mine !== drawing) return overtaken();
     const path = listPath();
     if (path && (resetScroll || !scroll)) scroll = new VerticalScroll(items.root.find(itemsViewport(path)), items.root.find(itemsContent(path)));
     if (!path) scroll = undefined;
@@ -390,10 +396,10 @@ export function storeScreen(nav: Nav, options: StoreOptions = {}): Screen {
       shipment || undefined,
     );
     const tree = await exchange.load();
-    if (disposed || mine !== drawing) return;
+    if (disposed || mine !== drawing) return overtaken();
     scene.trees[0] = tree;
     await fetchMissingImages(session.assets, scene, [scene.trees[1]]);
-    if (disposed || mine !== drawing) return;
+    if (disposed || mine !== drawing) return overtaken();
     scroll = undefined;
     view.draw();
     publish();

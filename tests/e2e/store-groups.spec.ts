@@ -5,6 +5,7 @@ import { SECONDARY_INFO } from "../../src/screens/store-secondary-info";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The store's Sorcery Surge page as a player uses it: a new account opens the store, taps the Sorcery Surge tab of the
 // column: its page row, the first page's title and cards show; tapping the second page shows that page's title; the
@@ -54,7 +55,7 @@ test("the Sorcery Surge page: its pages, its cards, a card's bundle description"
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     await tap(page, 0, HOME_STORE);

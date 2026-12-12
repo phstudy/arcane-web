@@ -3,7 +3,9 @@
 // content/release.ts), then login
 // with an anonymous id this browser keeps per server (shown, so the player can note it down, and editable, so an
 // account can be restored on another browser). The first screen after login is the tutorial battle for a player who
-// still owes it (tutorial.ts), else home; the session's guide starts with it.
+// still owes it (tutorial.ts), else home; the session's guide starts with it. The screen connects by itself when the
+// page was opened to (the desktop program's connect flag) and when a tab playing on a server is reloaded
+// (connectsAtOnce): a refresh, or the game's start over, goes back into the game; a new tab shows the form.
 import { serverGraphics } from "../graphics-quality";
 import { showTitle } from "./title";
 import { Session, type App, type Screen } from "../app";
@@ -97,6 +99,28 @@ export type ConnectStore = Pick<ContentStore, "hasContent" | "contentProblem" | 
 /** the page address's flag that connects at once once the content set is ready (the desktop program opens the game so) */
 export const CONNECT_FLAG = "connect";
 
+/** where a tab keeps (sessionStorage) the server it is playing on: a reload, and every start over (the linked account,
+ *  RETRY, maintenance: they reload the page), goes back into the game there; a new tab shows this screen */
+export const TAB_SERVER_KEY = "arcane.tabServer";
+
+declare global {
+  interface Window {
+    /** whether this page's connect screen connected by itself or showed its form, on pages opened with ?e2e; kept
+     * after the screen is gone (one that connects by itself can be gone before a test looks for it) */
+    __arcaneConnect?: "auto" | "form";
+  }
+}
+
+/**
+ * Whether the screen connects by itself as it opens, once the content set is ready: the page opened with the connect
+ * flag (the desktop program), or reloaded in a tab already playing on this server with the account this browser keeps
+ * for it (a reload, or a start over, as the game starts over into the game).
+ */
+export function connectsAtOnce(o: { contentReady: boolean; flag: boolean; tabServer: string | undefined; base: string; keptAccount: string | undefined }): boolean {
+  if (!o.contentReady) return false;
+  return o.flag || (o.tabServer === o.base && !!o.keptAccount);
+}
+
 /**
  * How the imported set fits the release of the server the player connects to (its pins); throws, saying what to do,
  * when it cannot be played there. A language not as pinned shows in English (logged), as the server serves it.
@@ -121,7 +145,7 @@ export function showLanguages(el: HTMLElement, english: readonly string[]): void
   el.textContent = english.length ? `Shown in English (the set's files are not this server's): ${english.join(", ")}. Import the server's content set again to get them.` : "";
 }
 
-export function connectScreen(app: App, store: ConnectStore = new ContentStore(), storage: Storage = localStorage): Screen {
+export function connectScreen(app: App, store: ConnectStore = new ContentStore(), storage: Storage = localStorage, tab: Storage = sessionStorage): Screen {
   const playerStore = store.playerData();
   app.end(); // back here, the previous session is over
   const el = document.createElement("form");
@@ -173,10 +197,16 @@ export function connectScreen(app: App, store: ConnectStore = new ContentStore()
   });
 
   let hasContent = false;
+  // until the screen has decided whether it connects by itself (data-connect: "auto" or "form"), Connect waits
+  let opening = true;
+  const decided = (how: "auto" | "form") => {
+    el.dataset.connect = how;
+    if (exposeForTests()) window.__arcaneConnect = how;
+  };
   let busy = false;
   let importing = false;
   const update = () => {
-    submit.disabled = busy || importing || !hasContent;
+    submit.disabled = opening || busy || importing || !hasContent;
     file.disabled = busy || importing;
     playerFile.disabled = busy || importing || !hasContent;
   };
@@ -199,16 +229,28 @@ export function connectScreen(app: App, store: ConnectStore = new ContentStore()
     else if (served) contentStatus.textContent = CONTENT_STATUS.served;
     playerStatus.textContent = (await playerStore.hasContent()) ? `App package imported: ${PLAYER_ADDS}.` : `No app package: the game plays without it; with it, ${PLAYER_ADDS}.`;
   };
+  const opened = () => {
+    opening = false;
+    update();
+  };
   void checkContent(true)
     .then(() => {
       const url = new URL(location.href);
-      if (!url.searchParams.has(CONNECT_FLAG)) return;
-      url.searchParams.delete(CONNECT_FLAG); // once: back on this screen later, the player connects
-      history.replaceState(history.state, "", url);
-      if (hasContent) void connect();
+      const flag = url.searchParams.has(CONNECT_FLAG);
+      if (flag) {
+        url.searchParams.delete(CONNECT_FLAG); // once: a new tab of this address shows this screen
+        history.replaceState(history.state, "", url);
+      }
+      const base = baseOf(server.value);
+      const auto = connectsAtOnce({ contentReady: hasContent, flag, tabServer: tab.getItem(TAB_SERVER_KEY) ?? undefined, base, keptAccount: accountId(storage, base) });
+      decided(auto ? "auto" : "form");
+      opened();
+      if (auto) void connect();
     })
     .catch((e: unknown) => {
       contentStatus.textContent = `Storage unavailable: ${message(e)}`;
+      decided("form");
+      opened();
     });
 
   file.addEventListener("change", () => void importChosen(file));
@@ -250,6 +292,7 @@ export function connectScreen(app: App, store: ConnectStore = new ContentStore()
     void connect();
   });
   async function connect(): Promise<void> {
+    if (busy) return; // one session at a time (a press while the screen connects by itself)
     busy = true;
     update();
     status.textContent = "Connecting…";
@@ -263,6 +306,7 @@ export function connectScreen(app: App, store: ConnectStore = new ContentStore()
       await signIn(conn, storage, base, account.value);
       showAccount();
       storage.setItem(SERVER_KEY, base);
+      tab.setItem(TAB_SERVER_KEY, base);
       // the settings' language, else the browser's; one the server's release does not take from this set shows in English
       const loc = await Loc.load(servedLoc((path) => store.readFile(path), languages), readPrefs().language);
       const session = new Session(conn, Assets.start(loc), loc);

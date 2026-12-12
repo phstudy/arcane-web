@@ -8,8 +8,9 @@ import { DIALOG } from "../../src/screens/guide-dialog";
 import { HUD_SETTINGS } from "../../src/screens/home-social";
 import { LINK, SETTINGS } from "../../src/screens/settings-bindings";
 import { skipTutorialFirst } from "./new-account";
-import { launchProfile } from "./profile";
+import { launchProfile, prepareProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // Linking a second browser to an account through the settings, as two players' browsers do it: two browser profiles,
 // each a new account on a running arcane-server. The first (the account to share) opens SETTINGS → LINK ACCOUNTS →
@@ -55,7 +56,7 @@ async function newAccountAtLink(profile: string, url: URL): Promise<{ context: B
   await page.reload();
   await ensureContent(page, { profile });
   const anonId = await skipTutorialFirst(page);
-  await page.getByRole("button", { name: "Connect" }).click();
+  await pressConnect(page);
   await ready(page, "home");
   await tap(page, 1, HUD_SETTINGS);
   await ready(page, "settings");
@@ -79,6 +80,8 @@ test("a second browser links to an account with the server's link code and verif
   const url = new URL(SERVER!);
   url.searchParams.set("e2e", "");
   const primary = await newAccountAtLink(PROFILE, url);
+  // the setup step prepares the first profile only: the second gets the set here (kept for later runs)
+  await prepareProfile(SERVER!, PROFILE_2);
   const secondary = await newAccountAtLink(PROFILE_2, url);
   const errors: string[] = [];
   for (const p of [primary.page, secondary.page]) {
@@ -134,9 +137,9 @@ test("a second browser links to an account with the server's link code and verif
     } finally {
       conn.close();
     }
+    // OK reloads the page: the tab was playing, so it goes back into the game by itself, as the linked account
     await tap(secondary.page, 3, LINK.secondaryDoneButton);
-    await expect(secondary.page.getByRole("button", { name: "Connect" })).toBeVisible({ timeout: 60_000 });
-    await secondary.page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(secondary.page);
     await ready(secondary.page, "home");
     await expect.poll(() => secondary.page.evaluate(() => window.__arcaneHome?.name ?? null)).toBe("Linked 7");
     await snap(secondary.page, "secondary_home_as_primary");

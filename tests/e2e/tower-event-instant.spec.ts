@@ -32,6 +32,7 @@ import { launchProfile } from "./profile";
 import { LOADS, tapStill, dragIntoView } from "../support/still-tap";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // A won event tower floor replayed at once, as a player does it: a new account (tutorial skipped) given, through the
 // server's admin API, a level and characters raised high opens the limited time events, the tower event's first map
@@ -122,9 +123,9 @@ test("a won event tower floor is replayed at once from its details", async ({ br
     // raised past the floor's own filter (its gear tier), so it can stand in the squad
     await api.post(`players/${me.id}/units`, { units: [misfit], rarity: 3, level: 30, gear_tier: 3 });
     await keepSquad([misfit!]);
-    await page.reload();
+    await reloadToForm(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // --- the tower event's first map, its tower (from home)
@@ -175,9 +176,9 @@ test("a won event tower floor is replayed at once from its details", async ({ br
     // the squad of characters the floor takes, as the server keeps it for the tower; the game opened again
     await keepSquad(fits.slice(0, 5));
     conn.close();
-    await page.reload();
+    await reloadToForm(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await openTower();
 

@@ -28,6 +28,7 @@ import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { startOwnServer } from "./own-server";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // A club's contributions to a leaderboard contest, as a player opens them: the page's player leads a club of its own
 // and has contest points (the player XP of a campaign instant battle). It opens the running contest with a club board from the limited
@@ -105,7 +106,7 @@ test("a club's row on the contest's club board opens its contributions; a player
 
     await page.goto(url.href);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 0, HOME_EVENTS.event);
     await ready(page, "events");

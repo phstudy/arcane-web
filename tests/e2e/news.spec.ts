@@ -11,6 +11,7 @@ import { admin } from "./admin";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { gotoForm, pressConnect } from "../support/connect";
 
 // The news end to end, as a player opens it: the inbox's NEWS shows the server's news page in the player's language
 // under the header (back and home only); back returns to the inbox. Screenshotted to test-results/e2e/news/.
@@ -50,7 +51,7 @@ test("the inbox's NEWS shows the server's news page; back returns to the inbox",
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
     const conn = new Connection(url.origin);
@@ -62,9 +63,9 @@ test("the inbox's NEWS shows the server's news page; back returns to the inbox",
     } finally {
       conn.close();
     }
-    await page.goto(url.href);
+    await gotoForm(page, url.href);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 0, HOME_INBOX);
     await ready(page, "inbox");

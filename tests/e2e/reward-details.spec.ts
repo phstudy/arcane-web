@@ -11,6 +11,7 @@ import { dailyQuests } from "../../src/screens/quests-data";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // A reward list's item opens the item's details, as the player taps it: on the daily quests, a quest whose rewards
 // include a VIP-only one is selected; its VIP-only reward opens the item's details with the VIP marker, an ordinary
@@ -59,7 +60,7 @@ test("a daily quest's rewards open the item's details, a VIP-only one with the V
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
     const conn = new Connection(url.origin);

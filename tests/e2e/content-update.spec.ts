@@ -5,6 +5,7 @@ import { HUD_BACK } from "../../src/screens/home-bindings";
 import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The content update on a change of screen, as a player meets it: on home, five minutes later (the page's clock moved
 // on), the STORE tile changes screen with the update due: the server's status and metadata are asked again, and the
@@ -54,7 +55,7 @@ test("a due content update finishes before the next screen is made", async ({ br
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // five minutes on: the next change of screen runs the update; its metadata answer is held

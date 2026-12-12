@@ -61,7 +61,8 @@ declare global {
       tab: InventoryTab | null;
       spells: ReturnType<typeof spellTexts> | null;
       emotes: ReturnType<typeof emoteTexts> | null;
-      pins: ReturnType<typeof pinTexts> | null;
+      /** the talismans shown, each with its item id */
+      pins: (Omit<ReturnType<typeof pinTexts>, "pins"> & { pins: (ReturnType<typeof pinTexts>["pins"][number] & { id: number })[] }) | null;
       /** the talisman details popup while open */
       pinDetails: ReturnType<PinDetailsPopup["texts"]>;
     };
@@ -225,6 +226,7 @@ export function rosterScreen(nav: Nav, options: RosterOptions = {}): Screen {
     if (disposed) return;
     nav.log(e);
   };
+  const withPinIds = (shown: ReturnType<typeof pinTexts>, refs: readonly PinRef[]) => ({ ...shown, pins: shown.pins.map((x, i) => ({ ...x, id: refs[i]?.id ?? 0 })) });
   const publish = () => {
     const scene = view.scene;
     if (!scene) return;
@@ -239,7 +241,7 @@ export function rosterScreen(nav: Nav, options: RosterOptions = {}): Screen {
         tab: selectedTab(tabs),
         spells: scene.tab === InventoryTab.Spells ? spellTexts(page) : null,
         emotes: scene.tab === InventoryTab.Emotes ? emoteTexts(page) : null,
-        pins: scene.tab === InventoryTab.Pins ? pinTexts(page) : null,
+        pins: scene.tab === InventoryTab.Pins ? withPinIds(pinTexts(page), scene.pins) : null,
         pinDetails: pinPopup.texts(),
       };
     }

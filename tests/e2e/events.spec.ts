@@ -14,6 +14,7 @@ import { tapContinue } from "./battle-continue";
 import { dragIntoView } from "../support/still-tap";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // An event battle end to end, as a player plays it: a new account (tutorial skipped over the protocol) on a running
 // arcane-server with its battle server opens SUMMONER CHALLENGES (or else LIMITED TIME EVENTS) from the home screen,
@@ -73,7 +74,7 @@ test("a new account wins an event tier with auto battle, and the tiers show the 
     const newId = await skipTutorialFirst(page); // past the tutorial and the guide steps
     // a squad the tiers' restrictions take (a level 21+ unit filter, a full squad of five units and two spells)
     await fieldFullSquad(url.origin, newId, process.env.ARCANE_CONTENT_DIR!);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -82,9 +83,9 @@ test("a new account wins an event tier with auto battle, and the tiers show the 
     const server = async () => (await conn.call("player", create(PlayerRequestSchema, {}), PlayerResponseSchema)).player!;
     try {
       await conn.call("skip_tutorial", create(SkipTutorialRequestSchema, {}), SkipTutorialResponseSchema);
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await snap(page, "home");
 

@@ -12,6 +12,7 @@ import { skipTutorialFirst } from "./new-account";
 import { admin } from "./admin";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The energy refresh popup, as a player meets it: on the campaign selector the player taps an energy in the header;
 // its popup names the energy, the time to its next generation, the refill's price, and the video buttons. PURCHASE
@@ -76,7 +77,7 @@ test("an energy in the header: its refresh popup, a refill bought, the bonus ene
     conn.close();
     await skipTutorialFirst(page); // the guide steps the opened features brought
 
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 0, HOME_BATTLE);
     await ready(page, "battle-select");

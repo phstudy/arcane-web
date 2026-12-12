@@ -9,6 +9,7 @@ import { skipTutorialFirst } from "./new-account";
 import { admin } from "./admin";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // Home's special offer popup, as a player meets it: a new account enters home (today's daily login taken) and home
 // shows the server's first special offer in its window (the large special offer window). Its info opens the offer's
@@ -57,7 +58,7 @@ test("home's special offer popup: details, close, not again soon; buying it thro
     await page.reload();
     await ensureContent(page);
     const anonId = await skipTutorialFirst(page, { keepOffers: true });
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await ready(page, "special-offer");
     const first = await page.evaluate(() => window.__arcaneSpecialOffer);
@@ -76,7 +77,7 @@ test("home's special offer popup: details, close, not again soon; buying it thro
     await tap(page, 0, SPECIAL_OFFER.specialClose);
     await expect(page.locator(".screen.special-offer")).toHaveCount(0);
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await expect.poll(() => page.evaluate(() => window.__arcaneHomePopup)).toBe("none");
     // a second popup in the window may show another offer, never the one shown
@@ -98,7 +99,7 @@ test("home's special offer popup: details, close, not again soon; buying it thro
       await (await admin(url.origin, "special-offers-e2e")).post(`players/${id}/items`, { item_id: cost.itemId, delta: cost.count });
     }
     await page.goto(url.href);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "special-offer");
     expect((await page.evaluate(() => window.__arcaneSpecialOffer))?.name, "the offer bought is the one first shown").toBe(first!.name);
     await tap(page, 0, `${SPECIAL_OFFER.specialWidget}/StoreBuyButtons/CostButton`);

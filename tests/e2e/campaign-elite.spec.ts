@@ -21,6 +21,7 @@ import { admin } from "./admin";
 import { launchProfile } from "./profile";
 import { packSummary } from "./pack";
 import { ensureContent } from "../support/content";
+import { pressConnect } from "../support/connect";
 
 // The campaign's Elite path, map chests and saved teams, as a player meets them. The account (a new one, tutorial
 // skipped over the protocol) is given, through the server's admin import, the Hero campaign's first map won with three
@@ -147,7 +148,7 @@ test("Elite path and attempts refresh, a map chest claimed once, saved teams, a 
     expect(before.campaignProgress.some((p) => Number(p.campaignIdentifier?.campaignId) === g.elite), "the import gave the Elite battle").toBe(true);
     conn.close();
 
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 0, HOME_BATTLE);
     await ready(page, "battle-select");
@@ -332,7 +333,7 @@ test("the map's player marker; the node details' restriction panel", async ({ br
       await ready(page, "campaign");
       return page.evaluate(() => window.__arcaneCampaign!);
     };
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // no battle started yet: the marker stands over the first battle

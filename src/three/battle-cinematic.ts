@@ -156,8 +156,8 @@ export class BattleCinematics {
     private readonly localTeam = 0,
     options: {
       audio?: CinematicAudio;
-      /** a cinematic's title and subtitle (its script and fields: an intro's text keys, a boss cinematic's focus) */
-      titles?: (script: string, fields: Record<string, unknown>) => [string, string] | null;
+      /** a cinematic's title and subtitle (its script and fields: an intro's text keys; a boss cinematic's focus unit) */
+      titles?: (script: string, fields: Record<string, unknown>, focus: number | null) => [string, string] | null;
       /** a boss cinematic's focus unit (its fields: focus type, definition list): the battle unit's id */
       focus?: (fields: Record<string, unknown>) => number | null;
       unitVisuals?: UnitVisuals;
@@ -173,7 +173,7 @@ export class BattleCinematics {
   private readonly unitVisuals: UnitVisuals | null;
 
   private readonly audio: CinematicAudio;
-  private readonly titles: (script: string, fields: Record<string, unknown>) => [string, string] | null;
+  private readonly titles: (script: string, fields: Record<string, unknown>, focus: number | null) => [string, string] | null;
 
   /** the held cinematic lets go */
   stopHolding(): void {
@@ -235,8 +235,8 @@ export class BattleCinematics {
         console.warn(`battle cinematic ${ref.bundle}/${ref.prefab} draws nothing:`, e);
       }
     }
-    // its title and subtitle on its 3D labels
-    const words = comp && visuals ? this.titles(comp.script, comp.fields) : null;
+    // its title and subtitle on its 3D labels (a boss cinematic's: the focus unit's it plays at)
+    const words = comp && visuals ? this.titles(comp.script, comp.fields, focus?.id ?? null) : null;
     if (words && visuals) {
       const label = (k: string) => (comp!.fields[k] as { text?: number } | null | undefined)?.text;
       const title = label("_text");

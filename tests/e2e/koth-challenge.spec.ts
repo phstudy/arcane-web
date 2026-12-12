@@ -26,6 +26,7 @@ import { skipTutorialFirst } from "./new-account";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect } from "../support/connect";
 
 // A tournament challenge from a friend's profile, as a player makes it: friend B keeps a tournament defense of three
 // characters. The page's player (A) opens the friends, B's row, PROFILE: B's profile shows the defense's item (its
@@ -108,7 +109,7 @@ test("CHALLENGE on a friend's profile fights their tournament defense and comes 
 
     await page.goto(url.href);
     await skipTutorialFirst(page); // the guide steps the new level opened
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     // the friends: B's row → PROFILE

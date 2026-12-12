@@ -32,6 +32,7 @@ import { launchProfile } from "./profile";
 import { tapContinue } from "./battle-continue";
 import { ensureContent } from "../support/content";
 import { turnAutoOn } from "../support/battle-taps";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // A raid end to end, as a club leader plays it: a new account creates a club over the protocol, and new players join it
 // until it has the members the first tier asks for (the server's standard rules; tier 1 of the first raid asks for 20
@@ -91,7 +92,7 @@ test("a club leader starts a raid, fights its first battle on auto and forfeits 
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -118,9 +119,9 @@ test("a club leader starts a raid, fights its first battle on auto and forfeits 
       const squad = [...own, ...playable.filter((id) => !own.includes(id))].slice(0, 6);
       await api.post(`players/${me.id}/units`, { units: squad, rarity: 3, level: UNIT_LEVEL, gear_tier: 3 });
       const owned = (await conn.call("player", create(PlayerRequestSchema, {}), PlayerResponseSchema)).player!.unitInventory.length;
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       // the tile once the server's raids are bound: the first raid's name, CLUB ADVENTURES under it
       await expect.poll(() => page.evaluate(() => window.__arcaneHome?.raids?.title ?? ""), { timeout: 60_000 }).not.toBe("");

@@ -42,6 +42,7 @@ import { skipTutorialFirst } from "./new-account";
 import { admin } from "./admin";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // End to end against a running arcane-server (multiplayer, admin UI on loopback): a new account (raised to level 30
 // through the admin API: clubs open at 4, Friendly Brawls at 27) opens the club house: the social section's CLUB tab shows the
@@ -103,7 +104,7 @@ test("a club created, joined by another player, its members promoted and kicked,
     await page.reload();
     await ensureContent(page);
     await skipTutorialFirst(page); // past the tutorial and the guide steps
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
 
     const anonId = (await page.evaluate((key) => localStorage.getItem(key), anonIdKey(url.origin)))!;
@@ -120,9 +121,9 @@ test("a club created, joined by another player, its members promoted and kicked,
       const api = await admin(url.origin, "clubs-e2e");
       await api.post(`players/${me.id}/level`, { level: 30 });
       await api.post(`players/${them.id}/level`, { level: 30 });
-      await page.reload();
+      await reloadToForm(page);
       await skipTutorialFirst(page); // past the tutorial and the guide steps
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
       await snap(page, "home");
 

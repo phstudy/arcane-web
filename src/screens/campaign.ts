@@ -14,7 +14,8 @@ import { CampaignDetailRequestSchema, CampaignDetailResponseSchema, type BattleN
 import { bonusLootDetailsPopup, bonusLootShown } from "./bonus-loot-details";
 import { featureId, featureUnlocked } from "../content/lockable-features";
 import { BONUS_INFO } from "./campaign-bindings";
-import { HorizontalScroll, VerticalScroll } from "../ui/scroll";
+import { VerticalScroll } from "../ui/scroll";
+import { worldScroll, type WorldScroll } from "./campaign-scroll";
 import { imageKey, refNode, setActive, textOf, type UiNode, type UiTree } from "../ui/tree";
 import { locateIcons } from "./bind";
 import {
@@ -61,6 +62,7 @@ import { postPrograms } from "../three/unity-post";
 import { loadMapModels, mapFrame, type MapModels } from "./campaign-map-3d";
 import { exposeForTests, sceneImages, ViewCanvas, type Scene } from "./view-canvas";
 import { LIGHT_SCRIM, NO_SCRIM, read } from "../server-requests";
+import { storeState } from "./store-state";
 import { attemptInfo } from "./campaign-attempts";
 import { isVip } from "./unit-upgrades";
 import { serverNow } from "../net/server-clock";
@@ -270,6 +272,8 @@ export interface MapScene extends Scene {
   furthestInstant: { normal: Ident | null; hard: Ident | null };
   /** the bonus loot running in the campaign (its info button's details) */
   bonusLoot: readonly BonusLootData[];
+  /** the campaign's store tabs the store has now (the store button's store; none: no button) */
+  storeTabs: readonly bigint[];
 }
 
 /** the battles of the maps after a chest waiting to be claimed stay locked */
@@ -294,6 +298,7 @@ export async function loadCampaignMap(
   elitePreviews: Previews = [],
   at?: Ident,
   bonusLoot: readonly BonusLootData[] = [],
+  storeTabs: readonly bigint[] = [],
 ): Promise<MapScene> {
   const c = campaignRow(gd, campaignId);
   const vip = isVip(player, now);
@@ -310,13 +315,13 @@ export async function loadCampaignMap(
   const starIcon = String(items.get(Number(c.starType))?.icon ?? "");
   const [world, campaign, hud] = await Promise.all([assets.prefab(bundle, prefab), assets.prefab(CAMPAIGN_VIEW), assets.prefab(HUD_VIEW)]);
   const [icons, header] = await Promise.all([locateIcons(assets, [starIcon, ...chests.map((ch) => ch.rewardAsset)].filter(Boolean)), hudFor(assets, gd, player, "campaignMap", campaignHud(gd, campaignId))]);
-  applyCampaignBindings(campaign, world, { nameKey: String(c.nameKey ?? ""), maps, starIcon, elite, chests, supportRequest: campaignSupportRequest(gd, campaignId), bonusLoot: bonusLootShown(bonusLoot, featureUnlocked(player, featureId("BONUS_LOOT_UI")), now) }, loc, icons);
+  applyCampaignBindings(campaign, world, { nameKey: String(c.nameKey ?? ""), maps, starIcon, elite, chests, supportRequest: campaignSupportRequest(gd, campaignId), bonusLoot: bonusLootShown(bonusLoot, featureUnlocked(player, featureId("BONUS_LOOT_UI")), now), storeTabs }, loc, icons);
   applyHudBindings(hud, player, header);
   const marker = (at && nodeAt(maps, at)) ?? markerNode(maps, readLastBattle(player.id, campaignId));
   const grown = newStars(player.id, campaignId, [...maps, ...elite].flatMap((m) => m.nodes));
   const reveal = grown.length ? new StarReveal(grown.map((n) => ({ tile: tileOf(world, n.ident, n.elite), stars: n.stars }))) : null;
   const furthestInstant = { normal: furthestInstantBattle(gd, player, campaignId, now), hard: eliteRow ? furthestInstantBattle(gd, player, Number(eliteRow.id), now) : null };
-  return { trees: [world, campaign, hud], worldAsset: { bundle, prefab }, images: await sceneImages(assets, [world, campaign, hud]), maps, elite, chests, selected: openedMap(maps, marker, at), marker, reveal, furthestInstant, bonusLoot };
+  return { trees: [world, campaign, hud], worldAsset: { bundle, prefab }, images: await sceneImages(assets, [world, campaign, hud]), maps, elite, chests, selected: openedMap(maps, marker, at), marker, reveal, furthestInstant, bonusLoot, storeTabs };
 }
 
 export interface MapOptions {
@@ -349,9 +354,19 @@ async function campaignPreviews(session: Session, campaignId: number): Promise<{
   }
 }
 
+/** The store tabs of the campaign and of its Elite campaign that the store has now (the store button's). */
+export async function campaignStoreTabs(session: Session, gd: Gamedata, campaignId: number): Promise<bigint[]> {
+  const elite = eliteCampaignOf(gd, campaignId);
+  const tabs = [campaignRow(gd, campaignId), elite].flatMap((row) => ((row?.storeTabs ?? []) as readonly (number | bigint)[]).map((id) => BigInt(id)));
+  if (!tabs.length) return [];
+  const store = await storeState(session).get(NO_SCRIM).catch(() => null);
+  return [...new Set(tabs)].filter((id) => store?.tabs.some((t) => t.id === id));
+}
+
 async function mapForSession(session: Session, campaignId: number, at?: Ident): Promise<MapScene> {
   const [gd, player, previews] = await Promise.all([session.gamedata(...CAMPAIGN_TABLES), session.player(), campaignPreviews(session, campaignId)]);
-  return loadCampaignMap(session.assets, session.loc, gd, player, campaignId, previews.normal, serverNow(), previews.elite, at, previews.bonusLoot);
+  const storeTabs = await campaignStoreTabs(session, gd, campaignId);
+  return loadCampaignMap(session.assets, session.loc, gd, player, campaignId, previews.normal, serverNow(), previews.elite, at, previews.bonusLoot, storeTabs);
 }
 
 export function campaignMapScreen(nav: Nav, campaignId: number, options: MapOptions = {}): Screen {
@@ -396,7 +411,7 @@ export function campaignMapScreen(nav: Nav, campaignId: number, options: MapOpti
   // an energy in the header: its refresh popup (its dialogs on the same dialog)
   const energy = headerEnergy(nav, view, confirm).popup;
   let support: SupportWidget | null = null;
-  let scroll: HorizontalScroll | undefined;
+  let scroll: WorldScroll | undefined;
   const publish = () => {
     const scene = view.scene;
     view.el.dataset.scroll = String(scroll?.offset ?? 0);
@@ -517,7 +532,7 @@ export function campaignMapScreen(nav: Nav, campaignId: number, options: MapOpti
           return support.load();
         })
         .catch((e: unknown) => nav.log(e));
-    scroll = new HorizontalScroll(world.root.find(WORLD.viewport), world.root.find(WORLD.content));
+    scroll = worldScroll(world);
     // a guide step points at a map's reward chest (the normal path's, else the Elite's) or at a battle's tile (the
     // furthest one won instantly, or one by its address), the world scrolled to it
     answerPointAt(scene.trees[1], "CampaignView", (t) => {
@@ -587,6 +602,12 @@ export function campaignMapScreen(nav: Nav, campaignId: number, options: MapOpti
         return openPopup(nav, popup, infoPopup(nav.session, campaignId), (tree) => {
           if (exposeForTests()) window.__arcaneCampaignPopup = { kind: "info", ...infoTexts(tree) };
         });
+      // the book: the collection; the card pack (shown for a campaign with a store tab): the campaign's store
+      if (onView.includes(campaign.root.find(VIEW.roster))) return void import("./roster").then(({ rosterScreen }) => nav.push((n) => rosterScreen(n)));
+      if (campaign.root.find(VIEW.store).active && onView.includes(campaign.root.find(VIEW.store))) {
+        const tabs = scene.storeTabs;
+        return void import("./store").then(({ storeScreen }) => nav.push((n) => storeScreen(n, { only: { tabs, title: "CAMPAIGN_STORE_TITLE" } })));
+      }
       // the bonus loot info button: the bonus loot running here
       if (campaign.root.find(BONUS_INFO).active && onView.includes(campaign.root.find(BONUS_INFO))) return nav.push(bonusLootDetailsPopup(scene.bonusLoot));
       const m = campaign.root.find(VIEW.mapButtons).children.findIndex((b) => onView.includes(b));

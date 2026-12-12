@@ -86,3 +86,24 @@ export async function dragIntoView(page: Page, tree: number, path: string, { at 
     await page.mouse.up();
   }
 }
+
+/**
+ * Turns the wheel over a list (its viewport, node `viewport` of tree `tree`) until node `path` of that tree stands inside
+ * the viewport, as a player does on a column longer than its view (the daily login's calendar tabs). On screen is not
+ * enough: a node below the viewport's edge is clipped, and a tap there lands on whatever is under it.
+ */
+export async function wheelIntoView(page: Page, tree: number, path: string, viewport: string, { step = 120, turns = 30 } = {}): Promise<void> {
+  const locate = (p: string) => page.evaluate(([t, q]) => window.__arcaneLocate?.(t as number, q as string) ?? null, [tree, p] as const);
+  const view = await locate(viewport);
+  if (!view?.onScreen) throw new Error(`${tree}:${viewport} is not on screen: the wheel has no list to turn`);
+  const inside = async () => {
+    const at = await locate(path);
+    return !!at && Math.abs(at.x - view.x) <= (view.w - at.w) / 2 + 1 && Math.abs(at.y - view.y) <= (view.h - at.h) / 2 + 1;
+  };
+  await page.mouse.move(view.x, view.y);
+  for (let i = 0; i < turns && !(await inside()); i++) {
+    await page.mouse.wheel(0, step);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  if (!(await inside())) throw new Error(`${tree}:${path} not inside ${viewport} after ${turns} wheel turns: does the list scroll (wheel) that far?`);
+}

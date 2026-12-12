@@ -39,12 +39,15 @@ RULES: list[Rule] = [
     Rule("client analysis wording", re.compile(
         r"decompil|disassembl|(?<!lib)il2cpp|libil2cpp(?!\.so)|dump\.cs|class dump|proto-?extractor", _W)),
     Rule("client analysis wording", re.compile(r"\bRVAs?\b")),
+    # a code address beside a name or in parentheses: say what the original does in words instead (the address shows
+    # where in its binary it was read)
+    Rule("client code address", re.compile(r"\b[A-Za-z_]\w*(\.\w+)? \(?0x[0-9A-F]{6,7}\b| \(0x[0-9A-F]{6,7}[,)]|, 0x[0-9A-F]{6,7}\)")),
     Rule("capture wording", re.compile(r"packet capture|\bcaptures?/|\bpcap|抓包|封包", _W)),
     Rule("capture wording", re.compile(r"\b(the|as the) game sent\b|captured (response|battle|data)", _W)),
     Rule("private source", re.compile(r"community (sheet|guide|planner|price|spreadsheet)s?\b|player guide|club member'?s? (sheet|data)",
                                       _W)),
     Rule("private source path", re.compile(r"(?<![\w.])ref/")),
-    Rule("private source", re.compile(r"discord|youtube|youtu\.be|docs\.google\.com/spreadsheets", _W)),
+    Rule("private source", re.compile(r"youtube|youtu\.be|docs\.google\.com/spreadsheets", _W)),
     Rule("private host", re.compile(r"tailscale|bitwarden|\bbw (get|unlock)", _W)),
     Rule("private address", re.compile(r"\b100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b")),
     Rule("home folder", re.compile(r"(?<![\w.])/(Users|home)/[a-z]", _W)),
@@ -84,21 +87,22 @@ def load_private(path: Path | None) -> Private:
     return Private(tuple(rules), pat)
 
 
-# The project's community invite (README, the release page, the issue forms; arcane-server and arcane-patcher pin the
-# same one). A line that carries it may name the community chat; any other invite or mention is still a private
-# source (where findings came from, not where players talk).
+# The project's community Discord (README, the release page, the issue forms; the three public repos pin the same
+# invite) is where players talk and report: it may be named, and its posts linked (an issue opened from a report links
+# the post: the Discord bot pairs posts and issues by that link; Study, 2026-12-04). Any other Discord server, invite
+# or link is still a private source.
 COMMUNITY_URL = "https://discord.gg/KCTzcPcZcz"
-OTHER_INVITE = re.compile(r"discord(app)?\.(gg|com)", _W)  # an invite or link other than COMMUNITY_URL
+COMMUNITY_GUILD = "1577528587236544672"  # the server COMMUNITY_URL invites to
+OTHER_DISCORD = re.compile(rf"discord(app)?\.(gg|com)/(?!KCTzcPcZcz\b|channels/{COMMUNITY_GUILD}/)\S*", _W)
 
 
 def check_text(rel: str, text: str, private: Private, client_keys: bool = False) -> list[str]:
     out = []
     for n, line in enumerate(text.splitlines(), 1):
-        seen = line
-        if COMMUNITY_URL in line and not OTHER_INVITE.search(rest := line.replace(COMMUNITY_URL, "")):
-            seen = re.sub("discord", "", rest, flags=_W)  # the invite's own line may name the community chat
+        if OTHER_DISCORD.search(line):
+            out.append(f"{rel}:{n}: private source (a Discord server other than the community's)")
         for rule in (*RULES, *private.rules):
-            if not (client_keys and rule.key_ok) and rule.pattern.search(seen):
+            if not (client_keys and rule.key_ok) and rule.pattern.search(line):
                 out.append(f"{rel}:{n}: {rule.reason}")
         if private.words is not None and private.words.search(line):
             out.append(f"{rel}:{n}: private name")
@@ -117,7 +121,7 @@ def staged(root: Path) -> list[str]:
 
 
 def staged_bytes(root: Path, rel: str) -> bytes | None:
-    r = subprocess.run(["git", "-C", str(root), "show", f":{rel}"], capture_output=True)
+    r = subprocess.run(["git", "-C", str(root), "show", f":{rel}"], capture_output=True, check=False)
     return r.stdout if r.returncode == 0 else None
 
 
@@ -153,7 +157,8 @@ def private_list(given: Path | None, root: Path) -> Path | None:
         return given
     if os.environ.get(DENYLIST_ENV):
         return Path(os.environ[DENYLIST_ENV])
-    r = subprocess.run(["git", "-C", str(root), "config", "--get", DENYLIST_GIT_CONFIG], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(root), "config", "--get", DENYLIST_GIT_CONFIG], capture_output=True, text=True,
+                       encoding="utf-8", check=False)
     return Path(r.stdout.strip()).expanduser() if r.returncode == 0 and r.stdout.strip() else None
 
 

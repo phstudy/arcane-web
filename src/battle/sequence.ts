@@ -37,6 +37,11 @@ export interface Actor {
   hitPosition?(from: THREE.Vector3, out: THREE.Vector3): boolean;
   /** its material property stack (a unit's: the renderers its material controller names) */
   materials?: MaterialAccess;
+  /** it takes another form (while alive): the unit prefab `form` ("<bundle>/@<path id>"), or a copy of another
+   *  unit's form as it is now; a form it already took ends first */
+  polymorph?(form: string | Actor): void;
+  /** it goes back to its own form (none taken: nothing) */
+  polymorphEnd?(): void;
 }
 
 /** an effect object a play made (a spawned effect prefab) */
@@ -321,6 +326,22 @@ function runnerOf(a: VisualAction, ctx: PlayContext): Running | null {
           node.animator.setTrigger(name);
         },
       };
+    }
+    // a unit's form changes for good (the sequence's end does not undo it): into a unit prefab, into a copy of the
+    // target's form as it is now, or back to its own
+    case "PolymorphAction": {
+      const unit = actorOf("_target");
+      const form = str("_polymorphUnitPrefab");
+      return unit && form ? { ...noop, play: () => unit.polymorph?.(form) } : null;
+    }
+    case "PolymorphIntoTargetAction": {
+      const unit = actorOf("_caster");
+      const into = actorOf("_target");
+      return unit && into ? { ...noop, play: () => unit.polymorph?.(into) } : null;
+    }
+    case "PolymorphEndAction": {
+      const unit = actorOf("_target");
+      return unit ? { ...noop, play: () => unit.polymorphEnd?.() } : null;
     }
     case "SetActiveAction": {
       const node = seqNodeOf("_gameObject");

@@ -20,6 +20,7 @@ import { skipTutorialFirst } from "./new-account";
 import { admin } from "./admin";
 import { launchProfile } from "./profile";
 import { ensureContent } from "../support/content";
+import { pressConnect, reloadToForm } from "../support/connect";
 
 // A new club conquest defense opens with the squad the player keeps for defenses, as the game opens it: the player
 // keeps two characters in the club war defense squad slot; SET DEFENSES, EDIT on an empty row: the squad select opens
@@ -81,9 +82,9 @@ test("a new defense's squad select opens with the squad kept for club war defens
       create(SetPlayerSquadSelectionRequestSchema, { squadSelection: { gameMode: GM_CLUB_WAR_DEFENSE, slot: 0n, unitIds: kept, spellIds: [], leaderUnitId: kept[0]! } }),
       SetPlayerSquadSelectionResponseSchema,
     );
-    await page.reload();
+    await reloadToForm(page);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await tap(page, 0, HOME_CLUB_WAR.tile);
     await ready(page, "club-war");

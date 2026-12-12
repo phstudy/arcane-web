@@ -21,6 +21,7 @@ import { devPort } from "../../tools/dev-server.ts";
 import { ensureContent } from "../support/content";
 import { passTitleWhenShown } from "../support/title";
 import { withGpu } from "../support/gpu";
+import { gotoForm, pressConnect } from "../support/connect";
 
 // The performance profile (not a pass / fail test): the real client in desktop Chromium over the real content set,
 // timed as a player meets it. Each step's wall time, the asset calls and bundle loads it caused (window.__arcanePerf:
@@ -219,7 +220,7 @@ test("profile: import, home, collection, unit details, campaign map, squad selec
 
     const homeWorld = () => expect.poll(() => page.evaluate(() => window.__arcaneHome?.world?.shown ?? false), { timeout: 300_000 }).toBe(true);
     await timed("home (first open)", async () => {
-      await page.getByRole("button", { name: "Connect" }).click();
+      await pressConnect(page);
       await ready(page, "home");
     });
     await timed("home world (first, after the view)", homeWorld);
@@ -292,9 +293,9 @@ test("profile: import, home, collection, unit details, campaign map, squad selec
     await api.level(playerId, 90);
     await joinClub({ conn, playerId, admin: api });
     conn.close();
-    await page.goto(url.href);
+    await gotoForm(page, url.href);
     await skipTutorialFirst(page);
-    await page.getByRole("button", { name: "Connect" }).click();
+    await pressConnect(page);
     await ready(page, "home");
     await homeWorld();
     await timed("club conquest", async () => {

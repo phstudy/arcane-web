@@ -13,11 +13,11 @@
 //   env_*                 arena; a raid showcase scene raidShowcase; env_tower_mode_* towerScene; env_club_war_* clubWarScene; env_campaign_background_* campaignBackdrop; env_squad_select squadScene; env_expedition_floor_select expeditionFloorScene; the home scene's homeScene
 //   every bundle          fontFile of each Font (a TrueType file); ui_fonts fontAsset of each TMP font asset and fontMapping; ui_fonts and ui_* uiMaterial of each material
 //   every bundle          audioClip of each AudioClip, audioGroup of each clip group, audioMixer of each audio mixer
-//   gamedata              each table; the battle effects' visual sequences (abilityEffect asset ids, the death one), and effectObject of each object they spawn
+//   gamedata              each table; the battle effects' visual sequences (abilityEffect asset ids, the death one), effectObject of each object they spawn, unit of each form they turn units into and of each unit a spell adds
 import { isRaidShowcase } from "../raid-showcase";
 import type { assetHandlers } from "../handlers";
 import { textureToKeep } from "../images";
-import { EXPEDITION_FLOOR_SCENE, FALLBACK_UNIT, HOME_SCENE_BUNDLE, SQUAD_SCENE_BUNDLE, STAGE_EFFECT_PREFIX, STAGE_PARTS } from "../plain";
+import { EXPEDITION_FLOOR_SCENE, FALLBACK_UNIT, HOME_SCENE_BUNDLE, SQUAD_SCENE_BUNDLE, sequenceForms, STAGE_EFFECT_PREFIX, STAGE_PARTS } from "../plain";
 import { Transfer } from "../rpc";
 import type { VisualSequence } from "../visuals";
 import type { SerializedFile } from "../../unity/serialized";
@@ -168,6 +168,24 @@ export function visualIds(tables: { abilityEffect?: unknown; constants?: unknown
   return [...ids];
 }
 
+/**
+ * The unit prefabs the spells add (each level's addUnit, as the gamedata unit's battle prefab, else its prefab): their
+ * models lie in the spells' bundles, which the per-bundle bake does not read as units.
+ */
+export function spellUnits(tables: { spell?: unknown; unit?: unknown }): string[] {
+  const units = new Map<string, Record<string, unknown>>();
+  for (const row of Array.isArray(tables.unit) ? (tables.unit as Record<string, unknown>[]) : []) units.set(String(row.id), row);
+  const out = new Set<string>();
+  for (const spell of Array.isArray(tables.spell) ? (tables.spell as { levels?: { addUnit?: { addUnitDef?: unknown } }[] }[]) : [])
+    for (const level of spell.levels ?? []) {
+      const def = level.addUnit?.addUnitDef;
+      const row = def ? units.get(String(def)) : undefined;
+      const prefab = row && (row.battlePrefab || row.prefab);
+      if (typeof prefab === "string" && prefab) out.add(prefab);
+    }
+  return [...out];
+}
+
 /** what baking a bundle did: calls answered (failures included: they are baked as failing), textures, errors */
 export interface BakeReport {
   calls: number;
@@ -228,7 +246,8 @@ async function bakeLoaded(world: World, handlers: Handlers, cache: BakedCache, b
 /** Bakes the gamedata's tables (all of them, read once), the battle effects' visual sequences and their effect objects. */
 export async function bakeGamedata(handlers: Handlers, cache: BakedCache): Promise<BakeReport> {
   const writesFailed = cache.failedWrites;
-  const ids = visualIds(await handlers.gamedata(["abilityEffect", "constants"]));
+  const tables = await handlers.gamedata(["abilityEffect", "constants", "spell", "unit"]);
+  const ids = visualIds(tables);
   const visuals = await handlers.visuals(ids);
   let failed = Object.values(visuals).filter((v) => v === null).length;
   // the effect objects the sequences spawn
@@ -240,6 +259,15 @@ export async function bakeGamedata(handlers: Handlers, cache: BakedCache): Promi
       failed++;
     }
   }
+  // the unit prefabs the sequences turn units into and the spells add (a spell's units lie outside the unit bundles baked per bundle)
+  const forms = [...new Set([...Object.values(visuals).flatMap((v) => (v ? sequenceForms(v) : [])), ...spellUnits(tables)])];
+  for (const id of forms) {
+    try {
+      await handlers.unit(id);
+    } catch {
+      failed++;
+    }
+  }
   await cache.flush();
-  return { calls: 1 + ids.length + objects.length, failed, textures: 0, failedWrites: cache.failedWrites - writesFailed };
+  return { calls: 1 + ids.length + objects.length + forms.length, failed, textures: 0, failedWrites: cache.failedWrites - writesFailed };
 }
